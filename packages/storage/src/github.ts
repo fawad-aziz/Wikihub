@@ -211,7 +211,11 @@ export class GitHubStore implements WikiStore {
 
   /** Applies an atomic multi-file change; conflicts on a stale baseSha. */
   async writeFiles(change: WriteChange): Promise<WriteResult> {
-    for (const path of [...Object.keys(change.writes), ...change.deletes]) {
+    for (const path of [
+      ...Object.keys(change.writes),
+      ...Object.keys(change.binaryWrites ?? {}),
+      ...change.deletes,
+    ]) {
       normalizeWikiPath(path);
     }
     const head = await this.head();
@@ -221,6 +225,9 @@ export class GitHubStore implements WikiStore {
     for (const [path, content] of Object.entries(change.writes)) {
       if (blobs.get(path) !== gitBlobSha(content)) changed = true;
     }
+    for (const [path, data] of Object.entries(change.binaryWrites ?? {})) {
+      if (blobs.get(path) !== gitBlobSha(data)) changed = true;
+    }
     for (const path of change.deletes) {
       if (blobs.has(path)) changed = true;
     }
@@ -229,6 +236,8 @@ export class GitHubStore implements WikiStore {
     const next = new Map<string, string>(blobs);
     for (const [path, content] of Object.entries(change.writes))
       next.set(path, gitBlobSha(content));
+    for (const [path, data] of Object.entries(change.binaryWrites ?? {}))
+      next.set(path, gitBlobSha(data));
     for (const path of change.deletes) next.delete(path);
 
     const treeSha = await this.createTreeFor(next);

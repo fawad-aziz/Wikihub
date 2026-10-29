@@ -58,10 +58,12 @@ export class FakeGitHubClient implements GitClient {
     return createHash("sha1").update(`fake:${this.counter}:${label}`).digest("hex");
   }
 
-  /** Registers blob content under its real git blob SHA and returns it. */
-  putBlob(content: string): string {
-    const sha = gitBlobSha(content);
-    this.blobs.set(sha, content);
+  /** Registers blob content under its real git blob SHA and returns it.
+   *  Blob contents are stored as base64 so binary uploads round-trip exactly. */
+  putBlob(content: string | Uint8Array): string {
+    const bytes = typeof content === "string" ? new TextEncoder().encode(content) : content;
+    const sha = gitBlobSha(bytes);
+    this.blobs.set(sha, Buffer.from(bytes).toString("base64"));
     return sha;
   }
 
@@ -69,7 +71,12 @@ export class FakeGitHubClient implements GitClient {
   seed(files: Record<string, string>, message: string, author: Author): string {
     const snapshot = new Map<string, FakeFile>();
     for (const [path, content] of Object.entries(files)) {
-      snapshot.set(path, { sha: this.putBlob(content), content });
+      const bytes = new TextEncoder().encode(content);
+      // Snapshot content is stored as base64 (see putBlob).
+      snapshot.set(path, {
+        sha: this.putBlob(bytes),
+        content: Buffer.from(bytes).toString("base64"),
+      });
     }
     const commit: FakeCommit = {
       sha: this.sha(`commit:${message}`),
@@ -153,7 +160,8 @@ export class FakeGitHubClient implements GitClient {
             type: "file",
             name: rawPath.split("/").pop()!,
             path: rawPath,
-            content: Buffer.from(file.content, "utf8").toString("base64"),
+            // Snapshot content is stored as base64 (see putBlob).
+            content: file.content,
             encoding: "base64",
             sha: file.sha,
           },
@@ -273,9 +281,9 @@ export class FakeGitHubClient implements GitClient {
       if (content === undefined) throw apiError(404, "Blob not found");
       return {
         data: {
-          content: Buffer.from(content, "utf8").toString("base64"),
+          content,
           encoding: "base64",
-          size: Buffer.byteLength(content),
+          size: Math.ceil((content.length * 3) / 4),
         },
       };
     },
@@ -318,6 +326,7 @@ export function makeFakeStore(seedFiles: Record<string, string>): {
     readFileAt: (path, sha) => real.readFileAt(path, sha),
     writeFiles: async (change) => {
       for (const content of Object.values(change.writes)) fake.putBlob(content);
+      for (const data of Object.values(change.binaryWrites ?? {})) fake.putBlob(data);
       return real.writeFiles(change);
     },
     deleteFiles: (paths, opts) => real.deleteFiles(paths, opts),

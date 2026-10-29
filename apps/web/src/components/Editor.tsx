@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { renderMarkdown } from "@wikihub/markdown";
 import type { ActionResult, SaveArgs } from "../lib/actions";
 import { pageHref } from "../lib/page";
+import { uploadFileAsMarkdown } from "../lib/upload";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { PageRenderer } from "./PageRenderer";
 
@@ -75,7 +76,7 @@ export function Editor({ path, title, initialContent, sha, onSave, onSaved }: Ed
   return (
     <div className="wikihub-editor">
       <h1>Edit {title}</h1>
-      <MarkdownEditor value={content} onChange={setContent} />
+      <MarkdownEditor value={content} onChange={setContent} onUploadFile={uploadFileAsMarkdown} />
       {conflict !== null && (
         <section className="wikihub-conflict" aria-label="Save conflict">
           <h2>The page changed while you were editing</h2>

@@ -375,3 +375,59 @@ DataTransfer because Playwright's mouse-based dragTo does not fire HTML5 DnD
 handlers; the e2e also shells out to the CLI for lint, and tsx cannot run
 in this sandbox (uv_os_get_passwd ENOMEM), so the e2e is intentionally
 outside pnpm verify.
+## M14: Attachments - DONE
+
+`packages/storage`: WriteChange gains `binaryWrites` (path -> Uint8Array) -
+M14's literal scope is FR-09 and the editor, but both stores need binary
+writes, so this was touched and is recorded here per the working agreement.
+LocalFsStore stages and commits the bytes in the same atomic commit as text
+writes; GitHubStore folds them into the no-op check and the tree rebuild via
+gitBlobSha(bytes). The shared contract suite gains a byte-exact round-trip
+case that runs against both stores.
+`packages/storage/test/github-fake.ts`: the fake blob store is now
+byte-exact - putBlob/getBlob keep base64 under the real git blob SHA, and
+the makeFakeStore wrapper primes binary writes before each store write.
+`packages/cli/src/ops/attach.ts`: opAttach stores a file under .attachments/
+with a collision-safe name (name, then stem-1.ext, stem-2.ext, ...) in one
+commit and returns the name, the /.attachments/<file> href and the commit
+SHA, so the M20 skills can reuse it.
+`apps/web/src/lib/attachments.ts`: attachmentLimits parses the
+`attachments` block of wikihub.config.json ({ maxBytes, allowedExtensions })
+with malformed values falling back to the defaults (5 MiB and
+png/jpg/jpeg/gif/webp/txt/md/pdf/zip, mirroring the MIME map of the
+/attachments serving route). performAttachmentUpload is contributor-only,
+rejects a disallowed extension or an oversized file with a clear 400 message
+before writing anything, and then runs opAttach.
+`apps/web/src/actions/attachment.ts`: thin "use server" wrapper (base64
+payload) following the M12/M13 action pattern.
+`apps/web/src/lib/upload.ts`: client helper uploadFileAsMarkdown - reads the
+File as base64, calls the action, returns the markdown to insert or the
+server's error.
+`apps/web/src/components/MarkdownEditor.tsx`: new onUploadFile prop - pasted
+files (clipboardData items, then files) and dropped files upload, the
+returned markdown is inserted at the caret, an uploading status line is
+shown and a refused upload surfaces in a role=alert. Wired into Editor and
+NewPage; `.wikihub-upload-status` in globals.css.
+
+Tests: `packages/storage` contract "writes binary files via binaryWrites and
+reads them back byte-exact" (runs for LocalFsStore and the GitHubStore
+fake); `test/attachments.test.ts` (9: upload is one commit with a byte-exact
+round-trip and the expected commit message, collision-safe suffix on a
+re-upload, disallowed type refused with nothing written, oversized file
+refused with nothing written, config override honored, reader 403 /
+anonymous 401, attachmentLimits defaults / custom / malformed);
+`test/markdown-editor.test.tsx` (3: pasted image uploads and the returned
+markdown lands in the value with an <img> in the preview, a refused paste
+shows the reason in a role=alert and keeps the draft, a dropped file
+uploads).
+
+Notes (recorded per the working agreement): packages/storage and
+packages/cli are not named by M14's "Load" but were touched because binary
+writes are the only way to put bytes into the repo and opAttach is shared so
+the M20 skills reuse the same collision-safe, single-commit path.
+GitHubStore computes the blob SHA for binary writes locally and never calls
+git.createBlob, exactly like the pre-existing M10 text-write behaviour (the
+store passes only SHAs and trees to the API); left as-is and recorded as an
+open question rather than fixed here. An uploaded-but-unreferenced
+attachment stays a lint warning, so pasting an image before saving does not
+break `wikihub lint`.

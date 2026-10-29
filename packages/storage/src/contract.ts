@@ -107,5 +107,24 @@ export function storeContract(name: string, make: () => WikiStore): void {
       expect(await store.readFileAt("Home.md", sha)).toContain("Home");
       expect(await store.readFileAt("Missing.md", sha)).toBeNull();
     });
+
+    it("writes binary files via binaryWrites and reads them back byte-exact", async () => {
+      const store = make();
+      const base = await store.head();
+      const bytes = new Uint8Array([0, 1, 2, 250, 251, 252, 0, 255, 130, 42]);
+      const res = await store.writeFiles({
+        baseSha: base,
+        writes: {},
+        binaryWrites: { ".attachments/contract-img.png": bytes },
+        deletes: [],
+        message: "Add attachment",
+        author: { name: "Alice", email: "alice@x.io" },
+      });
+      expect(res.commit).toMatch(/^[0-9a-f]{40}$/);
+      expect(await store.listFiles()).toContain(".attachments/contract-img.png");
+      const read = await store.readBinary(".attachments/contract-img.png");
+      expect(read).not.toBeNull();
+      expect(Array.from(read!)).toEqual(Array.from(bytes));
+    });
   });
 }

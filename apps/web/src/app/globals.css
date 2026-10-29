@@ -394,3 +394,9 @@ a:hover {
   border-color: #cf222e;
   color: #ffffff;
 }
+
+.wikihub-upload-status {
+  margin: 0.25rem 0;
+  font-size: 0.85rem;
+  color: var(--wikihub-muted, #666);
+}

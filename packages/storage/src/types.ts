@@ -21,6 +21,8 @@ export interface WriteChange {
   baseSha: string;
   /** Map of wiki-relative path -> full file content to create/update. */
   writes: Record<string, string>;
+  /** Map of wiki-relative path -> binary file content to create/update. */
+  binaryWrites?: Record<string, Uint8Array>;
   /** Wiki-relative paths to delete. */
   deletes: string[];
   message: string;

@@ -43,3 +43,4 @@ export {
   type MoveResult,
 } from "./ops/move.js";
 export { opDelete, type DeleteOptions, type DeleteResult } from "./ops/delete.js";
+export { opAttach, type AttachOptions, type AttachResult } from "./ops/attach.js";

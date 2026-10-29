@@ -4,6 +4,7 @@ import { useState } from "react";
 import { validateTitle, type PageNode } from "@wikihub/core";
 import type { ActionResult } from "../lib/actions";
 import { pageHref } from "../lib/page";
+import { uploadFileAsMarkdown } from "../lib/upload";
 import { MarkdownEditor } from "./MarkdownEditor";
 
 interface NewPageArgs {
@@ -94,7 +95,7 @@ export function NewPage({ tree, parentPath, parentTitle, onCreate, onCreated }: 
           ))}
         </select>
       </label>
-      <MarkdownEditor value={content} onChange={setContent} />
+      <MarkdownEditor value={content} onChange={setContent} onUploadFile={uploadFileAsMarkdown} />
       {error !== null && (
         <p role="alert" className="wikihub-error">
           {error}

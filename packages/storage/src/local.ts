@@ -129,6 +129,10 @@ export class LocalFsStore implements WikiStore {
     for (const [raw, content] of Object.entries(change.writes)) {
       writes.push({ p: normalizeWikiPath(raw), content });
     }
+    const binaryWrites: Array<{ p: string; data: Uint8Array }> = [];
+    for (const [raw, data] of Object.entries(change.binaryWrites ?? {})) {
+      binaryWrites.push({ p: normalizeWikiPath(raw), data });
+    }
     const deletes = change.deletes.map((d) => normalizeWikiPath(d));
 
     const current = await this.head();
@@ -139,6 +143,11 @@ export class LocalFsStore implements WikiStore {
         const full = path.join(this.root, p);
         mkdirSync(path.dirname(full), { recursive: true });
         writeFileSync(full, content, "utf8");
+      }
+      for (const { p, data } of binaryWrites) {
+        const full = path.join(this.root, p);
+        mkdirSync(path.dirname(full), { recursive: true });
+        writeFileSync(full, Buffer.from(data));
       }
       for (const dp of deletes) {
         const full = path.join(this.root, dp);
