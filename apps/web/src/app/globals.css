@@ -255,6 +255,7 @@ a:hover {
 
 .wikihub-page-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 16px;
   margin-bottom: 16px;
 }
@@ -358,4 +359,38 @@ a:hover {
   .wikihub-editor-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.wikihub-dialog {
+  border: 1px solid var(--wikihub-border);
+  border-radius: 6px;
+  background: var(--wikihub-sidebar-bg);
+  padding: 16px;
+  margin-top: 16px;
+  max-width: 520px;
+}
+
+.wikihub-dialog h2 {
+  margin-top: 0;
+  font-size: 1.1em;
+}
+
+.wikihub-dialog-slot {
+  flex-basis: 100%;
+}
+
+.wikihub-move-preview {
+  color: var(--wikihub-muted);
+  font-size: 0.95em;
+}
+
+.wikihub-delete-children {
+  margin: 0 0 12px;
+  padding-left: 24px;
+}
+
+.wikihub-button-danger {
+  background: #cf222e;
+  border-color: #cf222e;
+  color: #ffffff;
 }

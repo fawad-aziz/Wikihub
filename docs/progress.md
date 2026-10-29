@@ -303,3 +303,75 @@ network); it is intentionally outside pnpm verify. The PRD's "explicit CSRF
 token" from the M11 notes is not implemented here either: state-changing
 routes stay protected by SameSite=Strict cookies plus application/json, which
 is sufficient for the current UI; revisit if a cross-origin embed is added.
+
+## M13: Move, delete, reorder UI - DONE
+
+`apps/web/src/lib/pageActions.ts`: performMovePreview (dry run reporting the
+number of pages with inbound links that will be rewritten), performMove,
+performDelete (returns the deleted page plus its sub-pages) and
+performReorder (validates the payload is a permutation of the current
+.order, no-op with commit null when unchanged) - plain functions over the
+@wikihub/cli ops, guarded by the same contributor role check as M11/M12.
+`apps/web/src/actions/move.ts`, `delete.ts`, `reorder.ts`: thin "use server"
+wrappers that resolve the session cookie and call the lib functions.
+`apps/web/src/components/MoveDialog.tsx`: rename/move dialog - destination
+select (root + pages), optional new title, and a preview line shown before
+confirming that names the target and the rewrite count.
+`apps/web/src/components/DeleteDialog.tsx`: confirmation dialog listing every
+sub-page that will be removed (FR-07); on success navigates to the parent
+page (or home for a root page).
+`apps/web/src/components/PageToolbar.tsx`: Move / Delete buttons mounted on
+the page view for contributors and admins.
+`apps/web/src/components/Sidebar.tsx`: HTML5 drag-and-drop reorder - rows are
+draggable only when an onReorder handler is provided; a drop inserts the
+dragged sibling before the target row, only within the same directory; the
+encoded page name is derived from the node path (TreeNode has no name
+field). `apps/web/src/app/wiki/[...path]/page.tsx` renders the toolbar wired
+to the three server actions and passes onReorder to the sidebar;
+`globals.css` adds the dialog, preview, sub-page list and danger-button
+styles.
+`apps/web/src/lib/actions.ts` now exports authorOf, guardedActor and
+mapError and introduces the narrower ActionError type (the 409 conflict
+shape is only produced by performSave).
+Bug fixes surfaced by the M13 tests: `packages/core/src/links.ts` -
+rewriteLinks lost the `..` when a sub-page linked back to its own parent
+after the parent was renamed (a link from Getting-Started/Tools.md to the
+renamed root page is ../Getting-Started.md); M13 loads "core link
+rewriting" so this is in scope. `packages/cli/src/ops/move.ts` - planMove
+deleted the renamed folder's .order without writing the new one, orphaning
+every sub-page; it now carries the .order across the rename (recorded here
+per the working agreement: packages/cli is not named by M13, but the bug
+made "lint is clean after each action" impossible).
+
+Tests: `test/page-actions.test.ts` (17: preview counts pages and writes
+nothing, reader refused, unknown ref 404; rename rewrites inbound links and
+keeps lint clean, child-to-root move updates both .order files, rename onto
+an existing page refused, unknown ref 404, reader and anonymous refused;
+delete removes sub-pages and updates the parent .order, leaf delete keeps
+lint clean, unknown ref 404 + reader refused; reorder commits only the
+.order file at root and nested, unchanged order commits nothing, non-
+permutation order refused 400, unknown directory 404, reader and anonymous
+refused); `test/move-dialog.test.tsx` (4: preview count shown before
+confirming, no confirm before a preview, refused move shows the server
+reason, destination and title sent to onMove); `test/delete-dialog.test.tsx`
+(4: sub-pages listed and delete confirmed, leaf page says no sub-pages,
+nested delete reports its parent directory, refused delete shows the server
+reason); `test/reorder-sidebar.test.tsx` (4: root drop reports the new order,
+nested drop reports its directory, a drop across directories is ignored,
+rows are draggable only with onReorder). `packages/core/test/links.test.ts`
+gains a case for rewriting a parent link from inside the renamed page's own
+folder (with and without the .md suffix). `e2e/move-delete-reorder.spec.ts`
+(Playwright, not part of pnpm verify): rename through the UI and follow the
+rewritten links from Home and a nested page, drag Home onto FAQ and assert
+the commit touches only .order with the new order, and delete through the
+UI with the sub-pages listed.
+
+Notes (recorded per the working agreement): the preview count is the number
+of pages carrying inbound links, not the number of link instances
+(planMove tracks pages). A drop onto the dragged row's immediate next
+sibling is a no-op (insert-before-target semantics, matching the e2e
+expectation). The e2e drives HTML5 drag-and-drop with dispatchEvent +
+DataTransfer because Playwright's mouse-based dragTo does not fire HTML5 DnD
+handlers; the e2e also shells out to the CLI for lint, and tsx cannot run
+in this sandbox (uv_os_get_passwd ENOMEM), so the e2e is intentionally
+outside pnpm verify.

@@ -4,13 +4,28 @@ import { useState } from "react";
 import type { TreeNode } from "@wikihub/cli";
 import { pageHref } from "../lib/page";
 
+export interface ReorderArgs {
+  /** Directory whose siblings are reordered; "" for the wiki root. */
+  dir: string;
+  /** New sibling order, as encoded page names. */
+  order: string[];
+}
+
 interface SidebarProps {
   tree: TreeNode[];
   currentPath: string | null;
+  /** When set, sibling rows can be reordered by drag and drop (FR-08). */
+  onReorder?: (args: ReorderArgs) => void;
 }
 
 function nodeKey(node: TreeNode): string {
   return node.path ?? node.title ?? "";
+}
+
+/** The encoded page name: the last segment of the node's path. */
+function baseOfNode(node: TreeNode): string {
+  const p = node.path ?? "";
+  return p === "" ? "" : p.slice(p.lastIndexOf("/") + 1);
 }
 
 function containsPath(node: TreeNode, path: string): boolean {
@@ -30,11 +45,21 @@ function defaultCollapsed(tree: TreeNode[], currentPath: string | null): Set<str
   return out;
 }
 
-/** Expandable page tree; branches without the current page start collapsed (FR-01). */
-export function Sidebar({ tree, currentPath }: SidebarProps) {
+interface DragState {
+  dir: string;
+  name: string;
+}
+
+/**
+ * Expandable page tree (FR-01). With an onReorder handler, rows in one
+ * directory become drag-and-drop reorderable and the new order is reported
+ * as encoded page names (FR-08).
+ */
+export function Sidebar({ tree, currentPath, onReorder }: SidebarProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() =>
     defaultCollapsed(tree, currentPath),
   );
+  const [drag, setDrag] = useState<DragState | null>(null);
 
   const toggle = (key: string) => {
     setCollapsed((prev) => {
@@ -45,6 +70,22 @@ export function Sidebar({ tree, currentPath }: SidebarProps) {
     });
   };
 
+  const handleDrop = (dir: string, siblings: TreeNode[], target: TreeNode): void => {
+    if (onReorder === undefined || drag === null || drag.dir !== dir) return;
+    if (drag.name === baseOfNode(target)) {
+      setDrag(null);
+      return;
+    }
+    const names = siblings
+      .map((sibling) => baseOfNode(sibling))
+      .filter((name) => name !== drag.name);
+    const index = names.indexOf(baseOfNode(target));
+    if (index === -1) return;
+    names.splice(index, 0, drag.name);
+    onReorder({ dir, order: names });
+    setDrag(null);
+  };
+
   return (
     <nav aria-label="Wiki pages" className="wikihub-sidebar">
       <ul className="wikihub-tree">
@@ -52,9 +93,14 @@ export function Sidebar({ tree, currentPath }: SidebarProps) {
           <TreeItem
             key={nodeKey(node)}
             node={node}
+            siblings={tree}
+            dir=""
             currentPath={currentPath}
             collapsed={collapsed}
             onToggle={toggle}
+            reorderable={onReorder !== undefined}
+            onDragStartNode={(dir, name) => setDrag({ dir, name })}
+            onDropNode={handleDrop}
           />
         ))}
       </ul>
@@ -64,19 +110,52 @@ export function Sidebar({ tree, currentPath }: SidebarProps) {
 
 interface TreeItemProps {
   node: TreeNode;
+  /** The sibling level this node is rendered from. */
+  siblings: TreeNode[];
+  /** Path of the parent page ("" for the wiki root). */
+  dir: string;
   currentPath: string | null;
   collapsed: Set<string>;
   onToggle: (key: string) => void;
+  reorderable: boolean;
+  onDragStartNode: (dir: string, name: string) => void;
+  onDropNode: (dir: string, siblings: TreeNode[], target: TreeNode) => void;
 }
 
-function TreeItem({ node, currentPath, collapsed, onToggle }: TreeItemProps) {
+function TreeItem({
+  node,
+  siblings,
+  dir,
+  currentPath,
+  collapsed,
+  onToggle,
+  reorderable,
+  onDragStartNode,
+  onDropNode,
+}: TreeItemProps) {
   const key = nodeKey(node);
   const hasChildren = node.children.length > 0;
   const isCollapsed = collapsed.has(key);
   const isCurrent = currentPath !== null && node.path === currentPath;
   return (
     <li className="wikihub-tree-item">
-      <div className="wikihub-tree-row">
+      <div
+        className="wikihub-tree-row"
+        draggable={reorderable}
+        onDragStart={(event) => {
+          event.stopPropagation();
+          if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+          onDragStartNode(dir, baseOfNode(node));
+        }}
+        onDragOver={(event) => {
+          if (reorderable) event.preventDefault();
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onDropNode(dir, siblings, node);
+        }}
+      >
         {hasChildren ? (
           <button
             type="button"
@@ -100,9 +179,14 @@ function TreeItem({ node, currentPath, collapsed, onToggle }: TreeItemProps) {
             <TreeItem
               key={nodeKey(child)}
               node={child}
+              siblings={node.children}
+              dir={node.path ?? ""}
               currentPath={currentPath}
               collapsed={collapsed}
               onToggle={onToggle}
+              reorderable={reorderable}
+              onDragStartNode={onDragStartNode}
+              onDropNode={onDropNode}
             />
           ))}
         </ul>

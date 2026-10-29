@@ -143,6 +143,18 @@ function baseName(path: string): string {
   return i === -1 ? path : path.slice(i + 1);
 }
 
+/**
+ * Relative href from `basePath` (the directory of the page containing the
+ * link) to the page `page`, computed against the page's `.md` file so that a
+ * page whose own folder is `basePath` is addressed with `../` (a link from
+ * `Setup-Guide/Tools.md` back to `Setup-Guide.md` is `../Setup-Guide.md`).
+ * The trailing `.md` is kept only when `keepMd` is true.
+ */
+function relativePageHref(basePath: string, page: string, keepMd: boolean): string {
+  const rel = relativePath(basePath, `${page}.md`);
+  return keepMd ? rel : rel.replace(/\.md$/, "");
+}
+
 /** Returns the `#anchor` suffix of an href (empty when there is none). */
 function anchorOf(href: string): string {
   const h = href.indexOf("#");
@@ -215,7 +227,7 @@ function rewriteLine(line: string, fromPath: string, toPath: string, basePath: s
     const newHref =
       kind === "wiki-absolute"
         ? `/wiki/${target}${withMd}${anchor}`
-        : `${relativePath(basePath, target)}${withMd}${anchor}`;
+        : `${relativePageHref(basePath, target, withMd !== "")}${anchor}`;
     return `${bang}[${text}](${newHref})`;
   });
 }

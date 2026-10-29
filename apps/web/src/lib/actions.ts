@@ -22,12 +22,14 @@ export interface Actor {
   user: SessionUser;
 }
 
+/** The error shape shared by the write actions (reason-based, no conflict body). */
+export type ActionError = { ok: false; status: 400 | 401 | 403 | 404 | 500; reason: string };
+
 /** The result of a write action, in a shape the client screens can render. */
 export type ActionResult =
   | { ok: true; path: string; sha: string; commit: string | null }
-  | { ok: false; status: 401 | 403; reason: string }
   | { ok: false; status: 409; currentSha: string; currentContent: string }
-  | { ok: false; status: 400 | 404 | 500; reason: string };
+  | ActionError;
 
 /** Role table from wikihub.config.json ({} when absent or unparsable). */
 export async function roleTable(store: WikiStore): Promise<RoleTable> {
@@ -70,7 +72,7 @@ export async function resolveActor(
   return null;
 }
 
-function authorOf(actor: Actor): Author {
+export function authorOf(actor: Actor): Author {
   return {
     name: actor.user.name,
     email: actor.user.email ?? `${actor.user.userId}@wikihub.local`,
@@ -78,11 +80,11 @@ function authorOf(actor: Actor): Author {
 }
 
 /** Every write action requires the contributor role (FR-10). */
-async function guardedActor(
+export async function guardedActor(
   env: NodeJS.ProcessEnv,
   cookieHeader: string | null,
   store: WikiStore,
-): Promise<{ actor: Actor } | { error: ActionResult }> {
+): Promise<{ actor: Actor } | { error: ActionError }> {
   const actor = await resolveActor(env, cookieHeader, store);
   if (actor === null) return { error: { ok: false, status: 401, reason: "Sign-in required" } };
   const decision = requireRole(actor.role, "contributor");
@@ -90,7 +92,7 @@ async function guardedActor(
   return { actor };
 }
 
-function mapError(err: unknown): ActionResult {
+export function mapError(err: unknown): ActionError {
   if (err instanceof WikiError) {
     if (err.code === "invalid_title") {
       const reason = typeof err.details.reason === "string" ? err.details.reason : "unknown";

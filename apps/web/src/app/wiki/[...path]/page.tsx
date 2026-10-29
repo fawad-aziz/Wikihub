@@ -1,10 +1,14 @@
 import { notFound } from "next/navigation";
 import { readWikiMeta, treeOf } from "@wikihub/cli";
 import { getStore } from "../../../lib/store";
-import { pageHref, walkPath } from "../../../lib/page";
+import { walkPath } from "../../../lib/page";
 import { renderPage } from "../../../lib/render";
 import { WikiShell } from "../../../components/WikiShell";
 import { PageRenderer } from "../../../components/PageRenderer";
+import { PageToolbar } from "../../../components/PageToolbar";
+import { movePageAction, previewMoveAction } from "../../../actions/move";
+import { deletePageAction } from "../../../actions/delete";
+import { reorderAction } from "../../../actions/reorder";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +24,10 @@ export async function generateMetadata({ params }: { params: { path: string[] } 
   return { title: "Page not found" };
 }
 
-/** Renders one wiki page by its title path (PRD FR-02, FR-03) with edit/new links. */
+/**
+ * Renders one wiki page by its title path (PRD FR-02, FR-03) with the
+ * per-page toolbar (edit, new, move, delete) and a reorderable tree.
+ */
 export default async function WikiPage({ params }: { params: { path: string[] } }) {
   const store = await getStore();
   const meta = await readWikiMeta(store);
@@ -29,11 +36,16 @@ export default async function WikiPage({ params }: { params: { path: string[] } 
   if (node === null) notFound();
   const page = await renderPage(store, tree, meta.redirects, node);
   return (
-    <WikiShell tree={tree} currentPath={node.path}>
-      <div className="wikihub-page-actions">
-        <a href={`${pageHref(node.path)}/edit`}>Edit</a>
-        <a href={`${pageHref(node.path)}/new`}>New page under {node.title}</a>
-      </div>
+    <WikiShell tree={tree} currentPath={node.path} onReorder={reorderAction}>
+      <PageToolbar
+        title={node.title}
+        path={node.path}
+        tree={tree}
+        children={node.children.map((child) => ({ title: child.title, path: child.path }))}
+        onPreviewMove={previewMoveAction}
+        onMove={movePageAction}
+        onDelete={deletePageAction}
+      />
       <PageRenderer key={node.path} html={page.html} />
     </WikiShell>
   );

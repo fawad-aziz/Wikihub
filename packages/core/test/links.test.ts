@@ -131,4 +131,20 @@ describe("rewriteLinks", () => {
     const out = rewriteLinks("[a](CI-%2D-Pipeline.md#step)", "CI-%2D-Pipeline", "New", "");
     expect(out).toBe("[a](New.md#step)");
   });
+  it("climbs out of the renamed page's own folder for a parent link", () => {
+    const withMd = rewriteLinks(
+      "Back to [Setup Guide](../Setup-Guide.md)",
+      "Setup-Guide",
+      "Getting-Started",
+      "Getting-Started",
+    );
+    expect(withMd).toBe("Back to [Setup Guide](../Getting-Started.md)");
+    const bare = rewriteLinks(
+      "Back to [Setup Guide](../Setup-Guide)",
+      "Setup-Guide",
+      "Getting-Started",
+      "Getting-Started",
+    );
+    expect(bare).toBe("Back to [Setup Guide](../Getting-Started)");
+  });
 });

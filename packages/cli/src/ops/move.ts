@@ -123,7 +123,12 @@ export function planMove(
     }
   }
 
-  if (meta.orders[from] !== undefined) deletes.push(`${from}/.order`);
+  const subOrder = meta.orders[from];
+  if (subOrder !== undefined) {
+    const text = serializeOrder(subOrder);
+    if (text !== "") writes[`${toPath}/.order`] = text;
+    deletes.push(`${from}/.order`);
+  }
 
   return { moved: { from, to: toPath }, rewritten, writes, deletes };
 }
