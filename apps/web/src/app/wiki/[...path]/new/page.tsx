@@ -2,22 +2,27 @@ import { notFound } from "next/navigation";
 import { readWikiMeta, treeOf } from "@wikihub/cli";
 import { getStore } from "../../../../lib/store";
 import { walkPath } from "../../../../lib/page";
+import { WikiShell } from "../../../../components/WikiShell";
+import { NewPage } from "../../../../components/NewPage";
+import { createPageAction } from "../../../../actions/create";
 
 export const dynamic = "force-dynamic";
 
-/** New page under a parent; the editor lands in M12. */
+/** New page under the named parent (FR-04). */
 export default async function NewPageUnder({ params }: { params: { path: string[] } }) {
   const store = await getStore();
   const meta = await readWikiMeta(store);
-  const parent = walkPath(params.path, treeOf(meta), meta.redirects);
+  const tree = treeOf(meta);
+  const parent = walkPath(params.path, tree, meta.redirects);
   if (parent === null) notFound();
   return (
-    <main id="main-content" className="wikihub-main">
-      <h1>New page under {parent.title}</h1>
-      <p>The editor (Markdown, live preview, conflict handling) lands in milestone M12.</p>
-      <p>
-        <a href="/">Browse the wiki</a>
-      </p>
-    </main>
+    <WikiShell tree={tree} currentPath={parent.path}>
+      <NewPage
+        tree={tree}
+        parentPath={parent.path}
+        parentTitle={parent.title}
+        onCreate={createPageAction}
+      />
+    </WikiShell>
   );
 }

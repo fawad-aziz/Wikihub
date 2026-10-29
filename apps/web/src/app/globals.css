@@ -252,3 +252,110 @@ a:hover {
     padding: 24px 16px;
   }
 }
+
+.wikihub-page-actions {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.wikihub-field {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 16px;
+  font-weight: 600;
+}
+
+.wikihub-field input,
+.wikihub-field select {
+  font-weight: 400;
+  padding: 6px 8px;
+  border: 1px solid var(--wikihub-border);
+  border-radius: 6px;
+  background: var(--wikihub-bg);
+  color: var(--wikihub-fg);
+}
+
+.wikihub-editor-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.wikihub-editor-source {
+  width: 100%;
+  min-height: 320px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 14px;
+  padding: 8px;
+  border: 1px solid var(--wikihub-border);
+  border-radius: 6px;
+  background: var(--wikihub-bg);
+  color: var(--wikihub-fg);
+}
+
+.wikihub-editor-preview {
+  border: 1px solid var(--wikihub-border);
+  border-radius: 6px;
+  padding: 16px;
+  overflow-x: auto;
+  min-height: 320px;
+}
+
+.wikihub-conflict {
+  border: 1px solid #d4a72c;
+  background: color-mix(in srgb, #d4a72c 12%, transparent);
+  border-radius: 6px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.wikihub-conflict-newer {
+  border: 1px solid var(--wikihub-border);
+  border-radius: 6px;
+  padding: 16px;
+  margin: 12px 0;
+  overflow-x: auto;
+}
+
+.wikihub-error {
+  color: #cf222e;
+  background: color-mix(in srgb, #cf222e 8%, transparent);
+  border: 1px solid #cf222e;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+
+.wikihub-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.wikihub-button {
+  border: 1px solid var(--wikihub-border);
+  border-radius: 6px;
+  padding: 6px 12px;
+  background: var(--wikihub-sidebar-bg);
+  color: var(--wikihub-fg);
+  cursor: pointer;
+}
+
+.wikihub-button-primary {
+  background: var(--wikihub-accent);
+  border-color: var(--wikihub-accent);
+  color: #ffffff;
+}
+
+.wikihub-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .wikihub-editor-grid {
+    grid-template-columns: 1fr;
+  }
+}

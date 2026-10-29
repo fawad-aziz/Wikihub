@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { readWikiMeta, treeOf } from "@wikihub/cli";
 import { getStore } from "../../../lib/store";
-import { walkPath } from "../../../lib/page";
+import { pageHref, walkPath } from "../../../lib/page";
 import { renderPage } from "../../../lib/render";
 import { WikiShell } from "../../../components/WikiShell";
 import { PageRenderer } from "../../../components/PageRenderer";
@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: { path: string[] } 
   return { title: "Page not found" };
 }
 
-/** Renders one wiki page by its title path (PRD FR-02, FR-03). */
+/** Renders one wiki page by its title path (PRD FR-02, FR-03) with edit/new links. */
 export default async function WikiPage({ params }: { params: { path: string[] } }) {
   const store = await getStore();
   const meta = await readWikiMeta(store);
@@ -30,6 +30,10 @@ export default async function WikiPage({ params }: { params: { path: string[] } 
   const page = await renderPage(store, tree, meta.redirects, node);
   return (
     <WikiShell tree={tree} currentPath={node.path}>
+      <div className="wikihub-page-actions">
+        <a href={`${pageHref(node.path)}/edit`}>Edit</a>
+        <a href={`${pageHref(node.path)}/new`}>New page under {node.title}</a>
+      </div>
       <PageRenderer key={node.path} html={page.html} />
     </WikiShell>
   );

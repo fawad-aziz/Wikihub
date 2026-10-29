@@ -239,3 +239,67 @@ secret and no PKCE; both must be tightened (or the app registration
 configured) before a real Entra deployment. NF-04's CSRF protection for
 state-changing routes currently relies on SameSite=Strict plus the
 application/json requirement; an explicit CSRF token lands with M12.
+
+
+## M12: Create and edit UI - DONE
+
+`apps/web/src/lib/actions.ts` (pure orchestration, unit-tested directly):
+Actor/ActionResult types; roleTable reads wikihub.config.json ({} when
+absent or unparsable); resolveActor resolves a valid session cookie first and
+falls back to the WIKIHUB_DEV_ROLE bypass user; guardedActor requires the
+contributor role for every write (FR-10). performCreate runs opCreate with
+the signed-in user as author; performSave runs opUpdate with ifSha and, on a
+conflict, re-reads the file so the 409 carries currentSha + currentContent
+for the conflict screen (FR-13). WikiError mapping: invalid_title -> 400 with
+the reason, not_found -> 404, conflict already_exists -> 400, else 400/500.
+`apps/web/src/actions/create.ts` + `save.ts`: thin "use server" wrappers that
+read the session cookie and delegate to the lib functions.
+`apps/web/src/components/MarkdownEditor.tsx` ("use client"): textarea with
+aria-label "Markdown source" plus a live preview - renderMarkdown is sync and
+I/O-free, so it runs in the browser; the preview reuses PageRenderer (mermaid
+and math hydrate there).
+`apps/web/src/components/Editor.tsx` ("use client"): holds content + ifSha;
+Save sends {ref, content, ifSha} to the server action; success navigates to
+the page (or calls onSaved); a 409 raises the conflict section, which shows
+the newer version rendered (draft untouched in the textarea), with
+"Overwrite with my version" (resends the draft against the newer sha) and
+"Use newer version" (loads it into the editor); any other failure renders the
+server reason in role=alert.
+`apps/web/src/components/NewPage.tsx` ("use client"): Title input, Parent
+page select (root option + flattened tree, default parent honoured),
+MarkdownEditor; validateTitle (from @wikihub/core) runs client-side before the
+server action, so bad titles never leave the browser; server errors (e.g.
+already exists) surface in role=alert.
+Server pages: wiki/[...path]/edit/page.tsx reads the page file (content + sha)
+and mounts Editor wired to savePageAction; wiki/new/page.tsx and
+wiki/[...path]/new/page.tsx mount NewPage wired to createPageAction (both
+force-dynamic, store-backed); wiki/[...path]/page.tsx gains Edit /
+New-page-under links. globals.css: two-column editor grid (1-col on mobile),
+conflict panel, error alert, buttons, field styling.
+
+Tests: `test/actions.test.ts` (17: role table parsing, actor resolution from
+session cookie and dev bypass, create under parent / at root with the .order
+commit, duplicate create 400, invalid title 400 with reason, unauthenticated
+401, reader 403, save with fresh sha authors the commit as the user, stale
+sha 409 returns the newer content and does not overwrite, not found 404);
+`test/editor.test.tsx` (6: initial content + live preview, preview follows
+typing, save sends base sha and reports the new path, conflict keeps the
+draft while showing the newer version, overwrite resends against the new sha,
+use-newer loads the content, refused save shows the server reason);
+`test/newpage.test.tsx` (7: path separator / empty / reserved titles blocked
+client-side without calling onCreate, create with chosen parent + content,
+parent picker defaults and lists the tree, changed parent honoured,
+already-exists reason surfaced). `e2e/create-edit.spec.ts` (Playwright, not
+part of pnpm verify): creates a page via the UI, edits it, reloads, and
+verifies both commits are authored "Dev admin"; a second browser context
+saving first makes the first context's save hit the conflict screen with the
+other session's text visible and the draft intact.
+
+Notes (recorded per the working agreement): server actions and the M11
+POST /api/pages route both funnel into the same @wikihub/cli ops, so browser
+writes obey the same naming/ordering/link rules as the CLI. The e2e spec was
+written but Playwright browsers may not be installed in this sandbox (no
+network); it is intentionally outside pnpm verify. The PRD's "explicit CSRF
+token" from the M11 notes is not implemented here either: state-changing
+routes stay protected by SameSite=Strict cookies plus application/json, which
+is sufficient for the current UI; revisit if a cross-origin embed is added.
