@@ -1,0 +1,14 @@
+node_modules
+dist
+.next
+pnpm-lock.yaml
+fixtures
+docs
+skills
+packages/markdown/test/golden
+playwright-report
+test-results
+coverage
+.github
+infra
+PRD ADO Wiki Replica (GitHub + Azure).pdf

@@ -1,0 +1,3 @@
+# Sample mailmap for the importer (IM-06)
+Alice Example <alice@example.com> <alice.old@example.com>
+Bob Example <bob@example.com> bob@example.com

@@ -1,0 +1,45 @@
+// @wikihub/cli - the `wikihub` command (PRD section 6).
+export { run, HELP } from "./main.js";
+export {
+  parseArgs,
+  flagBool,
+  flagInt,
+  flagString,
+  flagStringOpt,
+  UsageError,
+  type ParsedArgs,
+} from "./args.js";
+export {
+  captureIo,
+  defaultIo,
+  errorJson,
+  exitCodeFor,
+  EXIT,
+  type ExitCode,
+  type Io,
+} from "./output.js";
+export { makeStore } from "./store.js";
+export {
+  baseOf,
+  defaultAuthor,
+  dirOf,
+  findTitle,
+  readWikiMeta,
+  resolvePagePath,
+  treeOf,
+  type WikiMeta,
+} from "./ops/common.js";
+export { opTree, type TreeNode, type TreeOptions } from "./ops/tree.js";
+export { opRead, type PageRead } from "./ops/read.js";
+export { opLint, type LintResult } from "./ops/lint.js";
+export { opCreate, type CreateOptions, type CreateResult } from "./ops/create.js";
+export { opUpdate, type UpdateOptions, type UpdateResult } from "./ops/update.js";
+export {
+  opMove,
+  opPreviewMove,
+  planMove,
+  type MoveOptions,
+  type MovePlan,
+  type MoveResult,
+} from "./ops/move.js";
+export { opDelete, type DeleteOptions, type DeleteResult } from "./ops/delete.js";

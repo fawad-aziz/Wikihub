@@ -1,0 +1,99 @@
+import {
+  fileNameToTitle,
+  findPage,
+  resolveRefPath,
+  titleToFileName,
+  type PageNode,
+} from "@wikihub/core";
+
+/**
+ * Web URLs carry the page *title* path, percent-encoded per segment
+ * (e.g. /wiki/Setup%20Guide/Windows). Next.js URL-decodes each segment, so a
+ * segment arrives as a decoded title. Each segment is matched against the
+ * current level of the tree by page name, title, or encoded filename; numeric
+ * segments resolve through the redirects table (pageId links).
+ */
+
+/** Walks the tree segment by segment (page path, title, or pageId). */
+export function walkPath(
+  segments: string[],
+  root: PageNode[],
+  redirects: Record<string, string>,
+): PageNode | null {
+  let level = root;
+  let node: PageNode | null = null;
+  for (const segment of segments) {
+    const next = matchSegment(segment, level, root, redirects);
+    if (next === null) return null;
+    node = next;
+    level = next.children;
+  }
+  return node;
+}
+
+/** Matches one URL segment against one level of the tree. */
+function matchSegment(
+  segment: string,
+  level: PageNode[],
+  root: PageNode[],
+  redirects: Record<string, string>,
+): PageNode | null {
+  if (/^\d+$/.test(segment)) {
+    const mapped = redirects[segment];
+    if (mapped === undefined) return null;
+    const target = resolveRefPath(mapped);
+    return target === null ? null : findPage(root, target);
+  }
+  for (const child of level) {
+    if (child.name === segment || child.title === segment) return child;
+  }
+  try {
+    const fileName = titleToFileName(segment);
+    for (const child of level) if (child.name === fileName) return child;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/** Builds the web URL for a wiki page path (PRD FR-03 deep links). */
+export function pageHref(path: string): string {
+  const segments = path.split("/").map((segment) => encodeURIComponent(fileNameToTitle(segment)));
+  return `/wiki/${segments.join("/")}`;
+}
+
+export interface PageSuggestion {
+  title: string;
+  path: string;
+}
+
+/** Case-insensitive title suggestions for 404 pages (FR-03). */
+export function suggestTitles(query: string, root: PageNode[], limit = 5): PageSuggestion[] {
+  if (query.trim() === "") return [];
+  const all: PageNode[] = [];
+  const collect = (nodes: PageNode[]): void => {
+    for (const node of nodes) {
+      all.push(node);
+      collect(node.children);
+    }
+  };
+  collect(root);
+  const q = query.toLowerCase();
+  const exact: PageNode[] = [];
+  const prefix: PageNode[] = [];
+  const partial: PageNode[] = [];
+  for (const node of all) {
+    const title = node.title.toLowerCase();
+    if (title === q) exact.push(node);
+    else if (title.startsWith(q)) prefix.push(node);
+    else if (title.includes(q)) partial.push(node);
+  }
+  return [...exact, ...prefix, ...partial]
+    .slice(0, limit)
+    .map((n) => ({ title: n.title, path: n.path }));
+}
+
+/** The page the wiki root should redirect to (first ordered root page). */
+export function firstPage(root: PageNode[]): PageNode | null {
+  return root[0] ?? null;
+}

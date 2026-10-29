@@ -1,0 +1,254 @@
+:root {
+  --wikihub-bg: #ffffff;
+  --wikihub-fg: #1f2328;
+  --wikihub-muted: #656d76;
+  --wikihub-border: #d0d7de;
+  --wikihub-sidebar-bg: #f6f8fa;
+  --wikihub-accent: #0969da;
+  --wikihub-current-bg: #ddf4ff;
+  --wikihub-code-bg: #f6f8fa;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wikihub-bg: #0d1117;
+    --wikihub-fg: #e6edf3;
+    --wikihub-muted: #8b949e;
+    --wikihub-border: #30363d;
+    --wikihub-sidebar-bg: #010409;
+    --wikihub-accent: #58a6ff;
+    --wikihub-current-bg: #1f3a5f;
+    --wikihub-code-bg: #161b22;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--wikihub-bg);
+  color: var(--wikihub-fg);
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+a {
+  color: var(--wikihub-accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 2px solid var(--wikihub-accent);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  background: var(--wikihub-accent);
+  color: #fff;
+  padding: 8px 16px;
+}
+
+.skip-link:focus {
+  left: 8px;
+  top: 8px;
+}
+
+.wikihub-header {
+  display: flex;
+  align-items: center;
+  height: 56px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--wikihub-border);
+}
+
+.wikihub-logo {
+  font-weight: 600;
+  font-size: 18px;
+  color: var(--wikihub-fg);
+}
+
+.wikihub-logo:hover {
+  text-decoration: none;
+}
+
+.wikihub-body {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  min-height: calc(100vh - 56px);
+}
+
+.wikihub-sidebar {
+  border-right: 1px solid var(--wikihub-border);
+  background: var(--wikihub-sidebar-bg);
+  padding: 16px 8px;
+  overflow-y: auto;
+}
+
+.wikihub-tree,
+.wikihub-tree-children {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wikihub-tree-children {
+  margin-left: 12px;
+}
+
+.wikihub-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+
+.wikihub-tree-row:hover {
+  background: color-mix(in srgb, var(--wikihub-border) 40%, transparent);
+}
+
+.wikihub-tree-row a {
+  flex: 1;
+  color: var(--wikihub-fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wikihub-tree-row a[aria-current="page"] {
+  background: var(--wikihub-current-bg);
+  font-weight: 600;
+}
+
+.wikihub-twisty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: transparent;
+  color: var(--wikihub-muted);
+  cursor: pointer;
+  padding: 0;
+  font-size: 10px;
+}
+
+.wikihub-twisty-spacer {
+  display: inline-block;
+  width: 20px;
+}
+
+.wikihub-main {
+  padding: 32px 48px;
+  max-width: 960px;
+  min-width: 0;
+}
+
+.wikihub-main h1 {
+  font-size: 2em;
+  line-height: 1.25;
+  margin-top: 0;
+}
+
+.wikihub-main h2 {
+  border-bottom: 1px solid var(--wikihub-border);
+  padding-bottom: 0.3em;
+}
+
+.wikihub-main table {
+  border-collapse: collapse;
+  display: block;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.wikihub-main th,
+.wikihub-main td {
+  border: 1px solid var(--wikihub-border);
+  padding: 6px 13px;
+}
+
+.wikihub-main blockquote {
+  margin: 0;
+  padding-left: 16px;
+  border-left: 4px solid var(--wikihub-border);
+  color: var(--wikihub-muted);
+}
+
+.wikihub-main code {
+  background: var(--wikihub-code-bg);
+  padding: 0.2em 0.4em;
+  border-radius: 4px;
+  font-size: 85%;
+}
+
+.wikihub-main pre {
+  background: var(--wikihub-code-bg);
+  padding: 16px;
+  overflow: auto;
+  border-radius: 6px;
+}
+
+.wikihub-main pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.wikihub-main img {
+  max-width: 100%;
+  height: auto;
+}
+
+.wikihub-main .mermaid {
+  text-align: center;
+  margin: 16px 0;
+}
+
+.wikihub-main .wikihub-math.wikihub-math-block {
+  overflow-x: auto;
+  text-align: center;
+  margin: 16px 0;
+}
+
+.wikihub-main .wikihub-toc ul,
+.wikihub-main .wikihub-tosp ul {
+  padding-left: 24px;
+}
+
+.wikihub-error-detail {
+  background: var(--wikihub-code-bg);
+  padding: 12px;
+  border-radius: 6px;
+  overflow-x: auto;
+}
+
+@media (max-width: 768px) {
+  .wikihub-body {
+    grid-template-columns: 1fr;
+  }
+
+  .wikihub-sidebar {
+    border-right: none;
+    border-bottom: 1px solid var(--wikihub-border);
+    max-height: 40vh;
+  }
+
+  .wikihub-main {
+    padding: 24px 16px;
+  }
+}

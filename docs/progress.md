@@ -1,0 +1,241 @@
+# Progress
+
+Status of every milestone (PRD section 10). "DONE" = code + tests written; this
+sandbox has no Node.js/pnpm/network, so the suite runs on a connected machine
+via `pnpm verify` (see the run/commit checklist at the end).
+
+## M0: Scaffold and tooling - DONE
+
+Built: pnpm workspace with core, storage, markdown, cli package shells; Next.js
+app shell in apps/web; ESLint (flat config) + Prettier + Vitest + TypeScript
+strict (noUncheckedIndexedAccess); root `pnpm verify` = lint + typecheck +
+test; GitHub Actions CI running pnpm verify; fixtures/sample-wiki (17-page
+realistic ADO wiki); docs/prd split per section and per milestone.
+
+Notes:
+- All packages use source-first TS (main = src/index.ts); Next.js uses
+  transpilePackages, vitest compiles TS directly, CLI runs via tsx.
+- pnpm-lock.yaml is created on first `pnpm install` (not committed here
+  because this sandbox has no network).
+
+## M1: Title codec - DONE
+
+`packages/core/src/codec.ts`: MAX_TITLE_LENGTH=200, validateTitle (stable
+reason codes), titleToFileName/fileNameToTitle (percent-encoded file names,
+round-trip safe), RESERVED_NAMES. Tests in `packages/core/test/codec.test.ts`.
+Core is pure: zero I/O.
+
+## M2: Order and tree - DONE
+
+`packages/core/src/order.ts`: parseOrder/serializeOrder/insertIntoOrder/
+removeFromOrder/moveInOrder (`.order` files, one encoded name per line).
+`packages/core/src/tree.ts`: PageNode, buildTree (unlisted pages sort after
+listed ones), findPage, resolveRefPath, resolveRef (path -> pageId -> decoded
+title fallback). Tests incl. a fixture snapshot (`tree.snapshot.json`).
+
+## M3: Paths and links - DONE
+
+`packages/core/src/paths.ts`: normalizeWikiPath throws forbidden with
+details.reason (empty_path, backslash, absolute_path, path_traversal,
+git_path). `packages/core/src/links.ts`: classifyHref (relative,
+wiki-absolute, attachment, pageId, external, anchor), extractLinks
+(fence- and inline-code-aware; also extracts autolinks `<https://...>` -
+needed because the fixture carries legacy ADO autolinks with `?pageId=`,
+this was added deliberately, see open assumptions), joinPaths, relativePath,
+resolveWikiTarget, rewriteLinks (kind-preserving, fence-aware, anchor and
+.md suffix kept).
+
+## M4: Storage interface and local store - DONE
+
+`packages/storage/src/types.ts`: WikiStore (head, listFiles, readFile,
+readBinary, readFileAt, writeFiles, deleteFiles, log, clearCaches?,
+capabilities.pr), Author, WriteChange{baseSha,writes,deletes,message,
+author,date?,pr?}, WriteResult{sha,commit,pr}, LogEntry.
+`packages/storage/src/local.ts`: LocalFsStore on a plain git repo; up-front
+path validation (nothing written on bad path), head-check -> conflict,
+no-op detection via `git diff --cached`, rollback (reset --hard + clean -fd)
+on any failure. `packages/storage/src/contract.ts`: storeContract suite
+shared by every implementation.
+
+## M5: Markdown sanitization - DONE
+
+`packages/markdown/src/sanitize.ts`: wikihubSchema (hast-util-sanitize)
+allowing the ADO wiki feature set and dropping script/event handlers.
+XSS corpus in `packages/markdown/test/xss.test.ts`.
+
+## M6: Markdown rendering - DONE
+
+`packages/markdown/src/`: prepass ($$/$ math -> div/span, image size syntax
+`![](url =WxH|Wx|W)` -> wikihub-size title, ::: mermaid -> div.mermaid),
+headings (ids + list), imageSize, toc/tosp (whole-paragraph replacement of
+[[???_TOC_]] / [[???_TOSP_]]), mermaid (client-side marker), render.ts
+(renderMarkdown -> {html, headings, frontmatter}). Goldens in
+`packages/markdown/test/golden/`.
+
+## M7: Read commands + lint - DONE
+
+`packages/core/src/lint.ts`: lintWiki(pages, orders, attachments, redirects)
+with rules bad-naming (error), order-entry-missing-file (warn), orphan-page
+(warn), broken-link (error; wiki-absolute/relative with title-encode fallback,
+pageId without redirect or mapping to a missing page), missing-attachment
+(error; =WxH size specs stripped), orphan-attachment (warn); deterministic
+sorting.
+CLI foundation: `packages/cli/bin/wikihub.ts`, `src/args.ts` (parseArgs,
+UsageError, flag helpers), `src/output.ts` (exit codes 0/1/2/3/4/5/6/7/9,
+captureIo, errorJson), `src/store.ts` (makeStore: WIKIHUB_GITHUB_REPOS ->
+GitHubStore, WIKIHUB_LOCAL_REPOS / WIKIHUB_REPO -> LocalFsStore, --wiki
+selection).
+Ops: tree (--path by path/title/pageId, -depth), read (path|title|pageId|ADO
+URL, returns content + blob sha + children), lint (exit 7 on errors).
+`src/main.ts`: run(argv, io, env) never calls process.exit; --json prints one
+JSON object; human output otherwise.
+Tests: args/output/store unit tests; commands.test.ts snapshot tests against
+the seeded fixture (tree order, read by all four ref forms, lint finds
+exactly the 2 known fixture warnings, exit 7 on planted broken links).
+
+## M8: Write commands - DONE
+
+Ops: create (--parent by path/title, --after, --pr with warning on no-PR
+stores, one commit for page + .order), update (--if-sha blob-sha guard ->
+conflict{baseSha,currentSha,path}), move (planMove pure function: destination
+by page or folder, .order index preserved, subtree remap, inbound link
+rewrite in all pages, collisions incl. subtree -> conflict already_exists;
+opPreviewMove dry-run for the web UI), delete (page + subtree + .order in one
+commit, returns children).
+Tests: write.e2e.test.ts drives the full sequence (create, --after, conflicts,
+invalid title, --pr warning, update + stale-sha conflict, move with link
+rewrite verified in Home.md and both .order files, rename, collision, delete
+with the exact post-delete broken-link set), asserting one commit per write
+(`git rev-list --count`) and lint-clean between steps.
+
+## M9: Web shell - DONE
+
+`apps/web` (Next.js App Router): `src/lib/store.ts` getStore() - in
+development without explicit config it keeps a scratch git repo
+(`.wikihub-dev/sample-wiki`, git-ignored, survives restarts) seeded from
+fixtures/sample-wiki so `pnpm dev` works out of the box; otherwise the shared
+CLI makeStore() applies (WIKIHUB_REPO / WIKIHUB_LOCAL_REPOS /
+WIKIHUB_GITHUB_REPOS, WIKIHUB_WIKI picks the wiki). Routes: `/` redirects to
+the first ordered page, `/wiki/[...path]` renders a page (404 with title
+suggestions via segment not-found), `/wiki/new`, `/wiki/[...path]/new`,
+`/wiki/[...path]/edit` are M12 placeholders, `/attachments/[file]` serves
+attachments (read half of M14 pulled forward so pages render images; allowlist,
+upload and auth land in M11/M14). Components: WikiShell (header + sidebar +
+main, skip link), Sidebar (client, expandable tree, aria-expanded, current page
+highlighted), PageRenderer (client, hydrates mermaid + KaTeX math,
+securityLevel strict), NotFoundView. globals.css: layout, dark mode
+(prefers-color-scheme), mobile stacking.
+
+URL model (documented decision): web URLs carry the *title* path,
+percent-encoded per segment (/wiki/Setup%20Guide, /wiki/CI%20-%20Pipeline).
+Next.js decodes segments to titles; resolveRef matches title back to the
+stored encoded path (path lookup still wins, so raw paths work too).
+`src/lib/page.ts`: walkPath (segment-by-segment resolveRef, pageId segments
+honour redirects.json), pageHref, suggestTitles, firstPage. `src/lib/render.ts`:
+renderPage (readFile + renderMarkdown with TOSP resolver and a server-only HAST
+plugin rewriteWikiLinks that rewrites every internal link/image to a web URL:
+relative, /wiki/ absolute, ?pageId= via redirects, attachments to
+/attachments/<file>, external/anchor untouched; unresolvable links stay as-is).
+
+Markdown package fix (recorded per working agreement): RenderOptions.plugins
+was documented as "extra hast plugins (e.g. web link rewriting)" but
+processor.use(plainTransformer) only invokes the function as a one-time plugin
+setup - the transformer never ran. render.ts now wraps each plugin so it joins
+the pipeline (after the built-ins, before stringify); new golden test in
+packages/markdown/test/plugins.test.ts.
+
+Tests: test/page.test.ts (walkPath title/path/pageId/unknown, pageHref
+encoding, suggestTitles ranking, firstPage), test/sidebar.test.tsx (title
+hrefs, aria-current, default collapse, toggle), test/page-renderer.test.tsx
+(mermaid.run + katex.render hydration with mocked modules), e2e/smoke.spec.ts
+(goto / -> /wiki/Home, table visible, sidebar to Setup Guide -> Windows, H1s,
+image src /attachments/flow.png width 480; unknown path -> HTTP 404 with
+"Setup Guide" suggestion). Web config: next-env.d.ts, vitest jsdom +
+test/**/*.test.{ts,tsx} + setup file, playwright.config.ts (dev server on
+:3100), package.json gains katex (math rendering), mermaid (diagram
+rendering), typescript (web typecheck script), jsdom + testing-library
+(component tests), @axe-core/playwright (M23 a11y specs, staged now),
+@wikihub/cli (shared readWikiMeta/treeOf/ops).
+
+## M10: GitHub store - DONE
+
+
+`packages/storage/src/gitclient.ts`: GitClient - a minimal structural subset
+of @octokit/rest (assumption: the v20 Octokit satisfies it structurally;
+verified by tsc on a connected machine). NetworkStoreError for transient
+failures (no status or 5xx). mapApiError: 404 -> not_found, 409 -> conflict,
+403/429 -> rate_limited when x-ratelimit-remaining=0 or "rate limit" in the
+message (retryAfterMs from x-ratelimit-reset), else forbidden; 422 ->
+forbidden.
+`packages/storage/src/github.ts`: GitHubStore({owner, repo, branch="main",
+client?, env?}) - lazy token from WIKIHUB_GITHUB_TOKEN/GITHUB_TOKEN, SHA-keyed
+caches + clearCaches, head-check -> conflict, no-op via local git blob-SHA
+comparison, full tree rebuild bottom-up (100644 files / 040000 trees, sorted
+entries), one commit + updateRef per write, PR mode via createRef +
+pulls.create (base branch untouched).
+Tests: `test/github-fake.ts` (in-memory GitClient with full commit snapshots,
+blob contents primed under their real blob SHAs by a thin wrapper),
+storeContract passes for GitHubStore, plus unit tests for no-op, PR flow,
+every error mapping, retryAfterMs, missing token, and log path filtering.
+`test/github.live.test.ts` runs only when GITHUB_TEST_REPO + a token are set.
+Note: listCommits has no --follow semantics on GitHub (documented limitation,
+matches the PRD note for M16).
+
+## M11: Entra sign-in and roles - DONE
+
+`apps/web/src/lib/auth.ts` (pure, node:crypto only): Role =
+reader|contributor|admin with a rank; roleFromGroups picks the highest role
+whose configured group id (RoleTable from wikihub.config.json) is in the
+user's groups, null when none match; getRole(null) is null; requireRole
+returns {ok, role} or {ok:false, status: 401|403, reason}. Sessions and
+OAuth state are stateless HMAC-SHA256 tokens (signature over the encoded
+body, timing-safe compare): signSession/readSession (8h TTL),
+signState/readState (10min, carries the return URL). The wikihub_session
+cookie is always HttpOnly + SameSite=Strict, Secure in production only,
+Max-Age 8h. sessionSecret: WIKIHUB_SESSION_SECRET, fixed local dev fallback,
+empty in production when unset (routes answer 503). authGate: only /api/auth/*
+is public; everything else needs the cookie or the dev bypass.
+`apps/web/src/middleware.ts`: edge gate (no node:crypto on the edge runtime) -
+cookie presence + WIKIHUB_DEV_ROLE dev bypass only, redirects to
+/api/auth/signin?callbackUrl=..., matcher skips _next/static, _next/image and
+favicon.ico.
+`src/app/api/auth/signin/route.ts` (nodejs): valid session -> redirect to the
+sanitized callbackUrl (must start with "/", "//" is rejected, else "/");
+WIKIHUB_ENTRA_TENANT_ID + WIKIHUB_ENTRA_CLIENT_ID set -> redirect to the
+login.microsoftonline.com authorize URL (code flow, openid profile email,
+signed state); otherwise the dev bypass sets the session directly (the role's
+group must be configured in wikihub.config.json, 400 when missing); otherwise
+503 with setup instructions.
+`src/app/api/auth/callback/route.ts` (nodejs): verifies state (401 when bad or
+expired), exchanges the code against the token endpoint with fetch (401 on
+failure), decodes the id_token payload (oid/preferred_username -> userId,
+name, email, groups claim) and sets the session cookie.
+`src/app/api/pages/route.ts` (nodejs): first guarded write route, the M12
+editor builds on it. POST requires application/json (415), requireRole
+(contributor) from the session cookie (401/403), validates ref/content/ifSha
+as strings (400), runs opUpdate from @wikihub/cli with the signed-in user as
+author -> 200 {path, sha, commit}; WikiError conflict -> 409 with currentSha,
+not_found -> 404, otherwise 400/500.
+
+Tests: `test/auth.test.ts` (role mapping incl. highest-role-wins and no match,
+requireRole matrix, sign/read round-trips, tampered/expired/foreign-secret
+tokens rejected, dev bypass refused in production, secret fallbacks, gate,
+cookie attributes, signinUrl); `test/middleware.test.ts` (no cookie -> redirect
+to signin with the callback preserved, cookie -> pass, /api/auth/* public, dev
+bypass honoured in dev and refused in production); `test/write-route.test.ts`
+(seeds a temp git repo from fixtures/sample-wiki, signs real session cookies;
+401 unauthenticated, 403 for reader, 200 for contributor with the new sha,
+409 + currentSha on a stale ifSha, 404 unknown page, 415 non-JSON, 400 bad
+fields).
+
+Notes (recorded per the working agreement): the PRD suggests Auth.js or MSAL,
+but the hand-rolled code flow + stateless HMAC sessions add no new
+dependency. NF-05 is cited by M11 but is not defined in the available PRD
+text (section 08 jumps from NF-04 to the NF-13 note). Secure is set on the
+cookie only in production - NF-04 asks for it always, but http dev on
+localhost cannot send Secure (recorded deviation). The id_token is decoded
+without JWKS signature verification, and the token exchange sends no client
+secret and no PKCE; both must be tightened (or the app registration
+configured) before a real Entra deployment. NF-04's CSRF protection for
+state-changing routes currently relies on SameSite=Strict plus the
+application/json requirement; an explicit CSRF token lands with M12.

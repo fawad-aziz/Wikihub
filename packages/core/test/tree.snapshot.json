@@ -1,0 +1,106 @@
+[
+  {
+    "name": "Home",
+    "title": "Home",
+    "path": "Home",
+    "children": []
+  },
+  {
+    "name": "Setup-Guide",
+    "title": "Setup Guide",
+    "path": "Setup-Guide",
+    "children": [
+      {
+        "name": "Windows",
+        "title": "Windows",
+        "path": "Setup-Guide/Windows",
+        "children": []
+      },
+      {
+        "name": "Linux",
+        "title": "Linux",
+        "path": "Setup-Guide/Linux",
+        "children": []
+      },
+      {
+        "name": "Tools",
+        "title": "Tools",
+        "path": "Setup-Guide/Tools",
+        "children": []
+      }
+    ]
+  },
+  {
+    "name": "CI-%2D-Pipeline",
+    "title": "CI - Pipeline",
+    "path": "CI-%2D-Pipeline",
+    "children": []
+  },
+  {
+    "name": "Team-Handbook",
+    "title": "Team Handbook",
+    "path": "Team-Handbook",
+    "children": [
+      {
+        "name": "Onboarding",
+        "title": "Onboarding",
+        "path": "Team-Handbook/Onboarding",
+        "children": []
+      },
+      {
+        "name": "Meetings",
+        "title": "Meetings",
+        "path": "Team-Handbook/Meetings",
+        "children": []
+      },
+      {
+        "name": "Vacation%3A-Policy",
+        "title": "Vacation: Policy",
+        "path": "Team-Handbook/Vacation%3A-Policy",
+        "children": []
+      },
+      {
+        "name": "Code-Review",
+        "title": "Code Review",
+        "path": "Team-Handbook/Code-Review",
+        "children": []
+      }
+    ]
+  },
+  {
+    "name": "Release-Notes",
+    "title": "Release Notes",
+    "path": "Release-Notes",
+    "children": []
+  },
+  {
+    "name": "Architecture-Overview",
+    "title": "Architecture Overview",
+    "path": "Architecture-Overview",
+    "children": []
+  },
+  {
+    "name": "QA-Checklist",
+    "title": "QA Checklist",
+    "path": "QA-Checklist",
+    "children": []
+  },
+  {
+    "name": "FAQ",
+    "title": "FAQ",
+    "path": "FAQ",
+    "children": []
+  },
+  {
+    "name": "Tips-%26-Tricks",
+    "title": "Tips & Tricks",
+    "path": "Tips-%26-Tricks",
+    "children": []
+  },
+  {
+    "name": "Old-Notes",
+    "title": "Old Notes",
+    "path": "Old-Notes",
+    "children": []
+  }
+]

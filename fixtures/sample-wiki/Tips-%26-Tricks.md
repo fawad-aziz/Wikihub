@@ -1,0 +1,8 @@
+# Tips & Tricks
+
+- Use the tree sidebar to jump around.
+- Drag pages to reorder them.
+
+$$
+\sum_{i=1}^{n} i = \frac{n(n+1)}{2}
+$$
