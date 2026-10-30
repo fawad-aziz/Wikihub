@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { pageHref } from "../lib/page";
 import type { DeleteArgs, PageActionResult } from "../lib/pageActions";
 
@@ -41,6 +41,18 @@ export function DeleteDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const parent = parentOf(path);
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    sectionRef.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (onClose === undefined) return;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   async function handleDelete() {
     setBusy(true);
@@ -56,7 +68,14 @@ export function DeleteDialog({
   }
 
   return (
-    <section className="wikihub-dialog" aria-label="Delete page">
+    <section
+      ref={sectionRef}
+      role="dialog"
+      aria-modal="true"
+      tabIndex={-1}
+      className="wikihub-dialog"
+      aria-label="Delete page"
+    >
       <h2>Delete {title}?</h2>
       {children.length > 0 ? (
         <>

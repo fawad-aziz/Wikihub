@@ -10,6 +10,14 @@ export function middleware(req: NextRequest): NextResponse {
     const target = signinUrl(req.nextUrl.pathname + req.nextUrl.search);
     return NextResponse.redirect(new URL(target, req.nextUrl));
   }
+  if (req.nextUrl.pathname.startsWith("/wiki/")) {
+    // The Next.js 14 App Router does not forward catch-all params to the
+    // not-found boundary, so the 404 view recovers the raw request path
+    // from this header to offer title suggestions (FR-03).
+    const headers = new Headers(req.headers);
+    headers.set("x-wikihub-path", req.nextUrl.pathname);
+    return NextResponse.next({ request: { headers } });
+  }
   return NextResponse.next();
 }
 

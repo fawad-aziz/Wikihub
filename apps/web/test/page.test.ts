@@ -1,6 +1,6 @@
 import { buildTree, type PageNode } from "@wikihub/core";
 import { describe, expect, it } from "vitest";
-import { firstPage, pageHref, suggestTitles, walkPath } from "../src/lib/page";
+import { decodeUrlSegment, firstPage, pageHref, suggestTitles, walkPath } from "../src/lib/page";
 
 const root: PageNode[] = buildTree(
   [
@@ -27,6 +27,19 @@ describe("walkPath", () => {
   it("resolves pageId segments via the redirects table", () => {
     const node = walkPath(["12345"], root, { "12345": "/wiki/Home" });
     expect(node?.path).toBe("Home");
+  });
+
+  it("resolves percent-encoded segments as the Next.js 14 App Router delivers them", () => {
+    expect(walkPath(["Setup%20Guide", "Windows"], root, {})?.path).toBe("Setup-Guide/Windows");
+    expect(walkPath(["CI%20-%20Pipeline"], root, {})?.path).toBe("CI-%2D-Pipeline");
+    expect(walkPath(["Team%20Handbook", "Vacation%3A%20Policy"], root, {})?.path).toBe(
+      "Team-Handbook/Vacation%3A-Policy",
+    );
+  });
+
+  it("keeps a bare percent sign when decoding fails", () => {
+    expect(decodeUrlSegment("100%")).toBe("100%");
+    expect(decodeUrlSegment("Setup%20Guide")).toBe("Setup Guide");
   });
 
   it("returns null for unknown segments", () => {

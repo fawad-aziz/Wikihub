@@ -22,7 +22,8 @@ export function walkPath(
 ): PageNode | null {
   let level = root;
   let node: PageNode | null = null;
-  for (const segment of segments) {
+  for (const raw of segments) {
+    const segment = decodeUrlSegment(raw);
     const next = matchSegment(segment, level, root, redirects);
     if (next === null) return null;
     node = next;
@@ -54,6 +55,20 @@ function matchSegment(
     return null;
   }
   return null;
+}
+
+/**
+ * The Next.js 14 App Router hands routes raw, still percent-encoded URL
+ * segments (the Pages Router decodes them, the App Router does not), so a
+ * segment is decoded once back to a title. A bare "%" that fails to decode
+ * is kept as-is.
+ */
+export function decodeUrlSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
 }
 
 /** Builds the web URL for a wiki page path (PRD FR-03 deep links). */

@@ -1,12 +1,13 @@
 // M22: GitHub push webhook (NF-08). A verified push clears the store's
-// per-SHA caches and the search index so new content is visible without a
-// restart. Signature verification follows GitHub's x-hub-signature-256
+// per-SHA caches, the search index, and the wiki snapshot so new content
+// is visible without a restart. Signature verification follows GitHub's x-hub-signature-256
 // scheme: the sha256 HMAC of the raw request body with the shared secret.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getStore } from "../../../../lib/store";
 import { logEvent, newRequestId } from "../../../../lib/log";
 import { clearSearchIndex } from "../../../../lib/search";
+import { clearSnapshot } from "../../../../lib/snapshot";
 
 export const runtime = "nodejs";
 
@@ -39,6 +40,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const store = await getStore();
   store.clearCaches?.();
   clearSearchIndex();
+  clearSnapshot();
   logEvent("webhook.push", { delivery: req.headers.get("x-github-delivery") }, requestId);
   return NextResponse.json({ ok: true });
 }

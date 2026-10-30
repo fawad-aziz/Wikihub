@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { PageNode } from "@wikihub/core";
 import { pageHref } from "../lib/page";
 import type { DeleteArgs, MoveArgs, MovePreview, PageActionResult } from "../lib/pageActions";
@@ -38,14 +38,26 @@ export function PageToolbar({
   onDelete,
 }: PageToolbarProps) {
   const [dialog, setDialog] = useState<"move" | "delete" | null>(null);
+  const moveButton = useRef<HTMLButtonElement>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
   return (
     <div className="wikihub-page-actions">
       <a href={`${pageHref(path)}/edit`}>Edit</a>
       <a href={`${pageHref(path)}/new`}>New page under {title}</a>
-      <button type="button" className="wikihub-button" onClick={() => setDialog("move")}>
+      <button
+        ref={moveButton}
+        type="button"
+        className="wikihub-button"
+        onClick={() => setDialog("move")}
+      >
         Move
       </button>
-      <button type="button" className="wikihub-button" onClick={() => setDialog("delete")}>
+      <button
+        ref={deleteButton}
+        type="button"
+        className="wikihub-button"
+        onClick={() => setDialog("delete")}
+      >
         Delete
       </button>
       {dialog === "move" && (
@@ -57,7 +69,10 @@ export function PageToolbar({
             onPreview={onPreviewMove}
             onMove={onMove}
             onMoved={(next) => window.location.assign(pageHref(next))}
-            onClose={() => setDialog(null)}
+            onClose={() => {
+              setDialog(null);
+              moveButton.current?.focus();
+            }}
           />
         </div>
       )}
@@ -69,7 +84,10 @@ export function PageToolbar({
             children={children}
             onDelete={onDelete}
             onDeleted={(parent) => window.location.assign(parent === "" ? "/" : pageHref(parent))}
-            onClose={() => setDialog(null)}
+            onClose={() => {
+              setDialog(null);
+              deleteButton.current?.focus();
+            }}
           />
         </div>
       )}

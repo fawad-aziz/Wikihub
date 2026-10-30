@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { findPage, type PageNode } from "@wikihub/core";
-import { readWikiMeta, treeOf } from "@wikihub/cli";
+import { getSnapshot } from "../../../lib/snapshot";
 import type { WikiStore } from "@wikihub/storage";
 import { getStore } from "../../../lib/store";
 import { breadcrumbs, pageHref, walkPath } from "../../../lib/page";
@@ -49,9 +49,9 @@ function splitView(segments: string[]): { view: string | null; pageSegments: str
 export async function generateMetadata({ params }: { params: { path: string[] } }) {
   try {
     const store = await getStore();
-    const meta = await readWikiMeta(store);
+    const snapshot = await getSnapshot(store);
     const { pageSegments } = splitView(params.path);
-    const node = walkPath(pageSegments, treeOf(meta), meta.redirects);
+    const node = walkPath(pageSegments, snapshot.tree, snapshot.meta.redirects);
     if (node !== null) return { title: node.title };
   } catch {
     // Store unavailable: fall back to the default title.
@@ -125,8 +125,7 @@ function renderNew(tree: PageNode[], parent: PageNode) {
 export default async function WikiPage({ params, searchParams }: WikiRouteProps) {
   const store = await getStore();
   const readOnly = store.storeStatus?.() === "degraded";
-  const meta = await readWikiMeta(store);
-  const tree = treeOf(meta);
+  const { meta, tree } = await getSnapshot(store);
   const { view, pageSegments } = splitView(params.path);
 
   if (view !== null) {

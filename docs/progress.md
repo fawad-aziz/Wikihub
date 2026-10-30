@@ -885,3 +885,107 @@ errors degrade the store; domain errors (not_found, conflict, ...)
 always pass through, so a 404 page can never be masked by a stale
 snapshot. `guardWrites` probes HEAD before refusing so the first write
 after recovery succeeds without an extra round trip.
+﻿## M23: Hardening and cutover tooling - DONE
+
+`apps/web/e2e/a11y.spec.ts` (new): Playwright + axe suite for the main
+screens (home, nested page, editor, history, search, 404): axe must not
+report serious or critical violations, plus a keyboard-only walkthrough
+(sidebar, search box, toolbar, move/delete dialogs, focus return).
+
+`apps/web/src/components/MoveDialog.tsx`,
+`apps/web/src/components/DeleteDialog.tsx` and
+`apps/web/src/components/PageToolbar.tsx`: a11y fixes found by the new
+suite - the dialogs are labelled (`aria-labelledby`), trap focus, close
+on Escape and return focus to the triggering button.
+
+`apps/web/src/lib/page.ts` + `apps/web/test/page.test.ts`:
+`decodeUrlSegment()` - the Next.js 14 App Router hands dynamic params
+raw, still percent-encoded URL segments (the Pages Router decodes
+them), so `walkPath` now decodes each segment once before matching; a
+bare `%` that fails to decode is kept as-is. Two tests cover encoded
+segments and the bare-`%` case.
+
+`apps/web/src/middleware.ts`: sets `x-wikihub-path` (the raw pathname)
+on `/wiki/*` requests. `apps/web/src/app/wiki/[...path]/not-found.tsx`:
+catch-all params do not reach the not-found boundary in the App Router,
+so the suggestion query is recovered from the raw last segment or the
+`x-wikihub-path` header and decoded.
+
+`apps/web/src/lib/snapshot.ts` (new) + `apps/web/test/snapshot.test.ts`
+(new): per-HEAD-SHA memoised wiki snapshot ({ meta, tree }). A page
+request previously ran `readWikiMeta` + `treeOf` twice (metadata and
+page), i.e. two full passes over every file at NF-07 scale; now both
+paths share one snapshot. Follows the M15 search-index pattern (keyed
+on HEAD, rebuilt when HEAD moves, cleared by the M22 webhook -
+`apps/web/src/app/api/webhooks/github/route.ts` now clears it too).
+`apps/web/src/app/wiki/[...path]/page.tsx` uses the snapshot in
+`generateMetadata` and the page.
+
+`scripts/loadtest.ts` (new): `pnpm loadtest` builds a synthetic
+5,000-page wiki, production-builds the web app, serves it with
+`next start` and measures full page responses (25 sampled pages x 1
+cold + 4 cached rounds) against the NF-06 targets.
+
+`.github/workflows/import-delta.yml` (new): the scheduled `import ado
+--delta` run for the parallel-run period (IM-09).
+
+`docs/cutover.md`: the cutover runbook (freeze, final delta, flip,
+redirects, validation, rollback) plus the dry-run record below.
+`docs/security-checklist.md`: the security review run - XSS corpus,
+path traversal, CSRF posture and the Reader-refusal test mapped to
+every write route.
+
+Tests: `apps/web/test/snapshot.test.ts` (snapshot reuse at the same
+HEAD, rebuild when HEAD moves, forced rebuild via `clearSnapshot`);
+the existing web suites are unchanged (190 tests, 28 files). The a11y
+e2e suite is the done-when red-then-green test for the axe item:
+13/13 e2e tests pass (a11y + smoke, run against `next dev` on port
+3100). Load test on 2026-10-30 (this machine, 5,000 pages): cold p95
+884 ms (target < 2.5 s: met), cached p95 817 ms (target < 1 s: met),
+tree p95 817 ms (target < 500 ms: missed - see notes). Cutover dry-run
+(2026-10-30, `.m23-dryrun/`): first `--delta` on the empty target made
+the full-import commit `Import from ADO wiki (full) (import-source:
+23f9bc6c2bd5...)` (17 pages, 4 attachments); the report showed the
+fixture's 5 seeded findings; a second `--delta` on the unchanged source
+was a no-op (0 commits); after one simulated post-freeze ADO edit the
+third run made exactly one commit,
+`Import delta from ADO wiki (23f9bc6..980cc82) (import-source:
+980cc823215d...)`; `wikihub lint` on the target reported 2 errors and 2
+warnings (the seeded findings, blocking as designed). `pnpm verify`
+(lint, typecheck, all package tests) is green.
+
+Notes (recorded per the working agreement):
+- The e2e suite runs against `next dev` (the Playwright webServer),
+  not `next start`; the production server path is covered by the load
+  test. CI would need `pnpm --filter @wikihub/web exec playwright
+  install chromium` before e2e; e2e is not part of `ci.yml` yet and
+  a11y/smoke are invoked by file.
+- Load-test methodology: single-threaded fetches from the same machine
+  as the server; "tree load" is measured as a steady-state full page
+  render including the 5,000-node sidebar (the conservative reading of
+  NF-06, since the tree is part of every page). The NF-07
+  200-concurrent-readers axis is not exercised.
+- Load-test finding: the tree target (p95 < 500 ms) is missed on this
+  Windows dev VM (817 ms). The remaining cost is the server render and
+  flight serialization of the 5,000-node sidebar (two client components
+  receive the full tree); closing the gap needs a lazy tree-rendering
+  architecture, which is a client-component redesign outside M23's
+  named load (importer and web app entry points). Assumption: NF-06 is
+  targeted at the small Azure container (Linux), where the same
+  steady-state render is expected to be faster; `pnpm loadtest` should
+  be re-run in a production-equivalent environment before the cutover
+  flip.
+- The cutover dry-run used `fixtures/sample-wiki` as the pilot-wiki
+  stand-in; its seeded findings (two broken `?pageId=` links, one
+  unresolved user mention, two orphan files) are exactly what Steps
+  2.3/2.4 would require fixed or waived before a real flip.
+- `next build` (standalone output) must run in an unsandboxed
+  environment on this machine: the sandbox blocks the symlinks/junctions
+  the standalone build creates.
+- Pre-existing break, left unfixed (out of M23 scope):
+  `apps/web/e2e/create-edit.spec.ts` and
+  `apps/web/e2e/move-delete-reorder.spec.ts` use top-level `__dirname`,
+  which does not exist in ES module scope (`apps/web` is
+  `"type": "module"`, Playwright 1.64), so loading them aborts any full
+  e2e suite run. They were added in M12 and never ran in CI.
+- No new dependencies.

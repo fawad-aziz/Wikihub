@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PageNode } from "@wikihub/core";
 import { pageHref } from "../lib/page";
 import type { MoveArgs, MovePreview, PageActionResult } from "../lib/pageActions";
@@ -49,6 +49,18 @@ export function MoveDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const options = flatten(tree, 1);
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    sectionRef.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (onClose === undefined) return;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   useEffect(() => {
     let stale = false;
@@ -75,7 +87,14 @@ export function MoveDialog({
   }
 
   return (
-    <section className="wikihub-dialog" aria-label="Move page">
+    <section
+      ref={sectionRef}
+      role="dialog"
+      aria-modal="true"
+      tabIndex={-1}
+      className="wikihub-dialog"
+      aria-label="Move page"
+    >
       <h2>Move {pageTitle}</h2>
       <label className="wikihub-field">
         <span>New title</span>
