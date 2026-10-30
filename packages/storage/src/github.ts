@@ -42,6 +42,8 @@ export class GitHubStore implements WikiStore {
   private readonly blobMaps = new Map<string, Map<string, string>>();
   private readonly contentCache = new Map<string, { content: string; sha: string }>();
   private readonly binaryCache = new Map<string, Uint8Array>();
+  private apiCallCount = 0;
+  private rateLimitRemaining: number | null = null;
 
   constructor(options: GitHubStoreOptions) {
     this.owner = options.owner;
@@ -105,12 +107,30 @@ export class GitHubStore implements WikiStore {
   }
 
   private async api<T>(fn: (client: GitClient) => Promise<T>): Promise<T> {
+    this.apiCallCount += 1;
     const client = await this.client();
     try {
-      return await fn(client);
+      const data = await fn(client);
+      const header = (data as { headers?: Record<string, unknown> }).headers?.[
+        "x-ratelimit-remaining"
+      ];
+      const value =
+        typeof header === "string" || typeof header === "number" ? Number(header) : Number.NaN;
+      if (Number.isFinite(value)) this.rateLimitRemaining = Math.trunc(value);
+      return data;
     } catch (err) {
       throw mapApiError(err);
     }
+  }
+
+  /** Total GitHub API calls made by this store instance (M22). */
+  apiCalls(): number {
+    return this.apiCallCount;
+  }
+
+  /** Remaining GitHub API rate-limit budget from the last call, or null (M22). */
+  rateLimit(): number | null {
+    return this.rateLimitRemaining;
   }
 
   /** Current HEAD commit SHA of the wiki branch. */

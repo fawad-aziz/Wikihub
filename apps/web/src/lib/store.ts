@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { makeStore } from "@wikihub/cli";
 import { LocalFsStore } from "@wikihub/storage";
 import type { WikiStore } from "@wikihub/storage";
+import { ResilientStore } from "./resilient";
 
 let cached: WikiStore | null = null;
 
@@ -76,9 +77,9 @@ export async function getStore(): Promise<WikiStore> {
     env.WIKIHUB_LOCAL_REPOS !== undefined ||
     env.WIKIHUB_GITHUB_REPOS !== undefined;
   if (!explicit && env.NODE_ENV !== "production") {
-    cached = new LocalFsStore(await ensureDevRepo());
+    cached = new ResilientStore(new LocalFsStore(await ensureDevRepo()));
     return cached;
   }
-  cached = makeStore(env.WIKIHUB_WIKI, env);
+  cached = new ResilientStore(makeStore(env.WIKIHUB_WIKI, env));
   return cached;
 }

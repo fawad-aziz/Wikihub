@@ -800,3 +800,88 @@ and the real dev deploy can only run in GitHub Actions - there is no
 the container smoke, by contrast, runs locally and passes. The smoke's
 Home check verifies status 200 first because the 404 error page also
 contains the word "Home".
+
+## M22: Webhooks, cache and observability - DONE
+
+`packages/storage/src/types.ts`: `StoreStatus` type and two optional
+methods on `WikiStore` - `storeStatus?()` and `rateLimit?()` - so
+implementations that track connectivity can report it without forcing
+LocalFsStore to pretend.
+`packages/storage/src/github.ts`: the store now counts every API call
+(`apiCalls()`) and records the `x-ratelimit-remaining` header from the
+last response (`rateLimit()`); the header is read through a cast on the
+response so the GitClient interface stays untouched.
+`apps/web/src/lib/log.ts` (new): structured logging - one JSON line per
+event with `ts`, `level`, `event`, `requestId` and a counter snapshot
+(saves, conflicts, apiCalls, rateLimitRemaining). The sink is
+pluggable; the default writes to stdout, which is the durable record the
+container's Application Insights auto-instrumentation ships.
+`apps/web/src/lib/resilient.ts` (new): `ResilientStore` wraps any
+WikiStore and snapshots every successful read (text, binary, at-sha,
+file list, history) plus the last good HEAD. Only transient failures
+(`NetworkStoreError`, or any non-WikiError) degrade it: with a cached
+HEAD it serves the snapshots and reports `degraded`, without one it
+reports `unavailable` and rethrows. Writes are refused with
+`forbidden(read_only)` while degraded, but the guard first probes HEAD
+so the very first write after recovery goes through. `clearCaches()`
+delegates to the inner store but keeps the snapshot on purpose: it is
+the outage fallback, not a GitHub-side cache.
+`apps/web/src/lib/search.ts`: `clearSearchIndex()` drops the per-SHA
+index cache.
+`apps/web/src/lib/store.ts`: both store branches are wrapped in
+`ResilientStore` (the comment here anticipated exactly this).
+`apps/web/src/app/api/webhooks/github/route.ts` (new): verifies
+`x-hub-signature-256` (sha256 HMAC of the raw body, constant-time
+compare) against `WIKIHUB_WEBHOOK_SECRET`; 503 when the secret is not
+configured, 401 on a bad/missing signature, 200 for ping and other
+non-push events, and on push clears the store caches and the search
+index so new content is visible without a restart.
+`apps/web/src/app/api/pages/route.ts`: every response carries an
+`x-request-id`; saves, conflicts and read-only rejections are logged
+and counted. A `forbidden(read_only)` from the store becomes a 503 with
+the "GitHub is unreachable" message.
+`apps/web/src/lib/actions.ts`: `mapError` maps `forbidden(read_only)`
+to 503; `performSave` bumps the saves/conflicts counters and logs
+`save`/`conflict`. The 503 status was added to `ActionError` and to the
+three inline error unions in `src/lib/pageActions.ts` (move/delete/
+reorder hit the same read-only store during an outage).
+`apps/web/src/components/ReadOnlyBanner.tsx` (new) +
+`apps/web/src/app/globals.css`: a `role="status"` banner (GitHub
+unreachable, last saved version, read-only) styled as a warning in both
+light and dark palettes.
+`apps/web/src/app/wiki/[...path]/page.tsx`: when the store is
+degraded, the edit and new views render the banner instead of the
+editor (history stays usable), and the page toolbar is replaced by the
+banner. A normal page load reads every file through the wrapper, so
+the snapshot is fully warm and an outage that starts afterwards serves
+the whole wiki.
+
+Tests: `apps/web/test/webhook.test.ts` (bad signature 401, missing
+signature 401, unconfigured secret 503, ping 200, non-push ignored
+without clearing caches, and the done-when scenario: a second raw
+GitHubStore pushes a new page version over the same fake, a valid push
+webhook returns 200, and the resilient store serves the new content and
+the rebuilt search index without a restart);
+`apps/web/test/resilient.test.ts` (cached reads of every method during
+an outage, degraded status, writes refused with `read_only`,
+uncached paths rethrow, fresh wrapper is unavailable, recovery, a
+successful write advancing the cached HEAD, domain WikiErrors never
+degrade, clearCaches delegation with the snapshot intact);
+`apps/web/test/observability.test.ts` (request ID shape, one JSON line
+per event, and the done-when: counters appear in the test logger with
+the exact snapshot); `apps/web/test/read-only-ui.test.tsx` (banner
+announced as a live region with the right wording, and `performSave`
+against a warmed-then-degraded store returns 503 with the unreachable
+reason). `pnpm verify` (lint, typecheck, all package tests: 185 web
+tests, 27 files) is green.
+
+Notes (recorded per the working agreement): Application Insights
+traces come from the container's auto-instrumentation - the structured
+JSON lines on stdout are the durable record this milestone is
+responsible for, and no Azure-side telemetry code was added. The
+webhook secret is `WIKIHUB_WEBHOOK_SECRET` (the runbook's webhook
+section names the same variable). Only `NetworkStoreError` / unknown
+errors degrade the store; domain errors (not_found, conflict, ...)
+always pass through, so a 404 page can never be masked by a stale
+snapshot. `guardWrites` probes HEAD before refusing so the first write
+after recovery succeeds without an extra round trip.

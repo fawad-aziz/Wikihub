@@ -50,6 +50,9 @@ export interface LogEntry {
   message: string;
 }
 
+/** Connectivity state reported by stores that track it (M22). */
+export type StoreStatus = "live" | "degraded" | "unavailable";
+
 export interface WikiStoreCapabilities {
   pr: boolean;
 }
@@ -77,4 +80,8 @@ export interface WikiStore {
   log(opts?: { path?: string; limit?: number }): Promise<LogEntry[]>;
   /** Drops any in-memory caches (used by the web resilient store and webhooks). */
   clearCaches?(): void;
+  /** Current connectivity state (M22); absent when the store tracks none. */
+  storeStatus?(): StoreStatus;
+  /** Remaining GitHub API rate-limit budget, or null when unknown (M22). */
+  rateLimit?(): number | null;
 }

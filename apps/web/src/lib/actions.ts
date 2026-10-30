@@ -15,6 +15,7 @@ import {
   type RoleTable,
   type SessionUser,
 } from "./auth";
+import { bumpCounter, logEvent } from "./log";
 
 /** A signed-in actor with a resolved role: the session user or the dev-bypass user. */
 export interface Actor {
@@ -23,7 +24,11 @@ export interface Actor {
 }
 
 /** The error shape shared by the write actions (reason-based, no conflict body). */
-export type ActionError = { ok: false; status: 400 | 401 | 403 | 404 | 500; reason: string };
+export type ActionError = {
+  ok: false;
+  status: 400 | 401 | 403 | 404 | 500 | 503;
+  reason: string;
+};
 
 /** The result of a write action, in a shape the client screens can render. */
 export type ActionResult =
@@ -94,6 +99,13 @@ export async function guardedActor(
 
 export function mapError(err: unknown): ActionError {
   if (err instanceof WikiError) {
+    if (err.code === "forbidden" && err.details.reason === "read_only") {
+      return {
+        ok: false,
+        status: 503,
+        reason: "GitHub is unreachable; saving is disabled until the connection recovers",
+      };
+    }
     if (err.code === "invalid_title") {
       const reason = typeof err.details.reason === "string" ? err.details.reason : "unknown";
       return { ok: false, status: 400, reason: `Invalid title: ${reason}` };
@@ -169,9 +181,13 @@ export async function performSave(
       ifSha: args.ifSha,
       author: authorOf(gate.actor),
     });
+    bumpCounter("saves");
+    logEvent("save", { path: result.path });
     return { ok: true, path: result.path, sha: result.sha, commit: result.commit };
   } catch (err) {
     if (err instanceof WikiError && err.code === "conflict") {
+      bumpCounter("conflicts");
+      logEvent("conflict", { ref: args.ref });
       const currentSha = err.details.currentSha;
       const currentPath = err.details.path;
       if (typeof currentSha === "string" && typeof currentPath === "string") {

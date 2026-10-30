@@ -10,6 +10,7 @@ import { pageDiff, pageHistory } from "../../../lib/history";
 import { WikiShell } from "../../../components/WikiShell";
 import { PageRenderer } from "../../../components/PageRenderer";
 import { PageToolbar } from "../../../components/PageToolbar";
+import { ReadOnlyBanner } from "../../../components/ReadOnlyBanner";
 import { Breadcrumbs } from "../../../components/Breadcrumbs";
 import { TocPane } from "../../../components/TocPane";
 import { BacklinksView } from "../../../components/BacklinksView";
@@ -123,6 +124,7 @@ function renderNew(tree: PageNode[], parent: PageNode) {
  */
 export default async function WikiPage({ params, searchParams }: WikiRouteProps) {
   const store = await getStore();
+  const readOnly = store.storeStatus?.() === "degraded";
   const meta = await readWikiMeta(store);
   const tree = treeOf(meta);
   const { view, pageSegments } = splitView(params.path);
@@ -130,6 +132,13 @@ export default async function WikiPage({ params, searchParams }: WikiRouteProps)
   if (view !== null) {
     const node = walkPath(pageSegments, tree, meta.redirects);
     if (node !== null) {
+      if (readOnly && (view === "edit" || view === "new")) {
+        return (
+          <WikiShell tree={tree} currentPath={node.path}>
+            <ReadOnlyBanner />
+          </WikiShell>
+        );
+      }
       if (view === "edit") return await renderEdit(store, tree, node);
       if (view === "history") return await renderHistory(store, tree, node, searchParams);
       return renderNew(tree, node);
@@ -154,15 +163,19 @@ export default async function WikiPage({ params, searchParams }: WikiRouteProps)
           History
         </a>
       </div>
-      <PageToolbar
-        title={node.title}
-        path={node.path}
-        tree={tree}
-        children={node.children.map((child) => ({ title: child.title, path: child.path }))}
-        onPreviewMove={previewMoveAction}
-        onMove={movePageAction}
-        onDelete={deletePageAction}
-      />
+      {readOnly ? (
+        <ReadOnlyBanner />
+      ) : (
+        <PageToolbar
+          title={node.title}
+          path={node.path}
+          tree={tree}
+          children={node.children.map((child) => ({ title: child.title, path: child.path }))}
+          onPreviewMove={previewMoveAction}
+          onMove={movePageAction}
+          onDelete={deletePageAction}
+        />
+      )}
       <TocPane headings={page.headings} />
       <PageRenderer key={node.path} html={page.html} />
       <BacklinksView links={backlinkLinks} />

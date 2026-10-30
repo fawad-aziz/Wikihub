@@ -9,17 +9,17 @@ import { authorOf, guardedActor, mapError } from "./actions";
 /** Outcome of a move/delete: the affected page plus the commit metadata. */
 export type PageActionResult =
   | { ok: true; path: string; sha: string; commit: string | null; children?: string[] }
-  | { ok: false; status: 400 | 401 | 403 | 404 | 500; reason: string };
+  | { ok: false; status: 400 | 401 | 403 | 404 | 500 | 503; reason: string };
 
 /** Outcome of a reorder: no path involved, only the commit metadata. */
 export type ReorderResult =
   | { ok: true; sha: string; commit: string | null }
-  | { ok: false; status: 400 | 401 | 403 | 404 | 500; reason: string };
+  | { ok: false; status: 400 | 401 | 403 | 404 | 500 | 503; reason: string };
 
 /** Dry-run of a move: how many pages carry links that will be rewritten. */
 export type MovePreview =
   | { ok: true; rewritten: number; target: string }
-  | { ok: false; status: 400 | 401 | 403 | 404 | 500; reason: string };
+  | { ok: false; status: 400 | 401 | 403 | 404 | 500 | 503; reason: string };
 
 export interface MoveArgs {
   /** Page path, title, or pageId to move. */

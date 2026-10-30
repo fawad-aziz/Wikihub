@@ -28,6 +28,12 @@ export async function getSearchIndex(store: WikiStore): Promise<SearchIndex> {
   return cachedIndex;
 }
 
+/** Drops the cached index so the next search rebuilds at the new HEAD (M22 webhook). */
+export function clearSearchIndex(): void {
+  cachedSha = null;
+  cachedIndex = null;
+}
+
 /** Searches the wiki at HEAD (FR-11). */
 export async function searchWiki(
   store: WikiStore,
