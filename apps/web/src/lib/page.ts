@@ -97,3 +97,25 @@ export function suggestTitles(query: string, root: PageNode[], limit = 5): PageS
 export function firstPage(root: PageNode[]): PageNode | null {
   return root[0] ?? null;
 }
+
+export interface Crumb {
+  title: string;
+  path: string;
+}
+
+/** The crumb chain from the top-level ancestor to the given page (FR-21). */
+export function breadcrumbs(root: PageNode[], path: string): Crumb[] {
+  const chain = crumbChain(root, path);
+  return (chain ?? []).map((node) => ({ title: node.title, path: node.path }));
+}
+
+function crumbChain(level: PageNode[], path: string): PageNode[] | null {
+  for (const node of level) {
+    if (node.path === path) return [node];
+    if (path.startsWith(node.path + "/")) {
+      const rest = crumbChain(node.children, path);
+      if (rest !== null) return [node, ...rest];
+    }
+  }
+  return null;
+}

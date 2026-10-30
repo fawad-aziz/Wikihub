@@ -510,3 +510,31 @@ the GitHub API has no --follow parameter, so GitHubStore lists commits
 that touched the current path only - pre-rename revisions are not
 followed there. That is an API limitation, recorded rather than worked
 around.
+## M17: Navigation polish and backlinks - DONE
+
+`apps/web/src/lib/page.ts`: breadcrumbs - the crumb chain from the
+top-level ancestor to the given page (empty for unknown paths).
+`apps/web/src/lib/backlinks.ts`: backlinksFromIndex (inverse of the M15
+link index, sorted, self excluded) and pageBacklinks over the same
+SHA-keyed search index the search box uses.
+`apps/web/src/components/Breadcrumbs.tsx`: the crumb trail - every crumb
+links to its page, the current page is plain with aria-current.
+`apps/web/src/components/TocPane.tsx`: the on-page "On this page" pane -
+heading anchors straight from the render result (the markdown pipeline
+already assigns the matching slugs), sub-headings only, hidden when the
+page has none.
+`apps/web/src/components/BacklinksView.tsx`: "Links to this page" with
+the resolved page titles, or a no-links message.
+`apps/web/src/app/wiki/[...path]/page.tsx`: renders the breadcrumbs
+above the tabs, the TOC pane above the content and the backlinks below
+it; `globals.css` adds the styles.
+
+Tests: `test/breadcrumbs.test.ts` (2: the chain for a page three levels
+deep, root page and unknown path); `test/backlinks.test.ts` (2: the
+index inversion is sorted and self-excluding, and the backlinks of
+Setup-Guide, Team-Handbook/Meetings and Architecture-Overview on the
+sample wiki match stored expected lists); `test/nav-views.test.tsx` (7:
+breadcrumbs link every crumb except the current one and render nothing
+when empty, the TOC pane links headings to their slugs and hides for no
+headings or an h1-only page, the backlinks view lists the inbound pages
+or shows the empty message).

@@ -513,3 +513,75 @@ a:hover {
 .wikihub-diff-remove {
   background: #ffebe9;
 }
+
+.wikihub-breadcrumbs {
+  font-size: 0.9rem;
+  color: var(--wikihub-muted, #666);
+  margin-bottom: 0.5rem;
+}
+
+.wikihub-breadcrumbs a {
+  color: var(--wikihub-muted, #666);
+  text-decoration: none;
+}
+
+.wikihub-toc-pane {
+  border: 1px solid #e1e4e8;
+  border-radius: 4px;
+  padding: 0.5rem 1rem;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+}
+
+.wikihub-toc-pane-title {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.wikihub-toc-pane ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wikihub-toc-pane li {
+  margin: 0.2rem 0;
+}
+
+.wikihub-toc-depth-3 {
+  padding-left: 1rem;
+}
+
+.wikihub-toc-depth-4 {
+  padding-left: 2rem;
+}
+
+.wikihub-toc-depth-5 {
+  padding-left: 3rem;
+}
+
+.wikihub-toc-depth-6 {
+  padding-left: 4rem;
+}
+
+.wikihub-backlinks {
+  margin-top: 2rem;
+  border-top: 1px solid #e1e4e8;
+  padding-top: 1rem;
+  font-size: 0.95rem;
+}
+
+.wikihub-backlinks-title {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.wikihub-backlinks-list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.wikihub-backlinks-empty {
+  color: var(--wikihub-muted, #666);
+  margin: 0;
+}
