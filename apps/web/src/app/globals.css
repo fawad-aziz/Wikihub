@@ -400,3 +400,43 @@ a:hover {
   font-size: 0.85rem;
   color: var(--wikihub-muted, #666);
 }
+
+.wikihub-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.wikihub-search-input {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.wikihub-search-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wikihub-search-results li {
+  margin: 0.25rem 0;
+}
+
+.wikihub-search-snippet {
+  display: block;
+  font-size: 0.85rem;
+  color: #555;
+}
+
+.wikihub-search mark {
+  background: #ffe58f;
+  padding: 0;
+}
+
+.wikihub-search-empty {
+  margin: 0.25rem 0;
+  font-size: 0.85rem;
+  color: #666;
+}

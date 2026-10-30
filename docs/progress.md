@@ -431,3 +431,49 @@ store passes only SHAs and trees to the API); left as-is and recorded as an
 open question rather than fixed here. An uploaded-but-unreferenced
 attachment stays a lint warning, so pasting an image before saving does not
 break `wikihub lint`.
+## M15: Search - DONE
+
+`packages/core/src/search.ts`: a pure SearchIndex over a page snapshot
+(path, title, content). Search semantics are per-page AND: a page matches
+when every query token occurs somewhere in it (title or content);
+titleMatch when every token occurs in the title. Ranking puts title
+matches (score 1000+) above body matches, then by total occurrence count,
+then by page path. Snippets are HTML-escaped with <mark> wraps: a
+~120-character window around the first token for body matches, the
+highlighted title when only the title matches. linkIndex() maps each page
+to its sorted unique existing page targets (external and attachment links
+skipped), which M17 reuses for backlinks. No I/O.
+`packages/core/src/index.ts`: exports the search module.
+`packages/cli/src/ops/search.ts`: opSearch builds the snapshot from
+readWikiMeta (decoded title per page) and returns { query, results };
+`packages/cli/src/main.ts`: `wikihub search <query...> [--json]` - human
+output is one "Title (path)" line per hit or "no results".
+`apps/web/src/lib/search.ts`: module-level cache keyed by commit SHA -
+the index rebuilds when HEAD moves, so a new commit changes the results
+without restarting the server.
+`apps/web/src/app/api/search/route.ts`: GET /api/search?q=... returning
+{ q, results } (the M11 middleware gates it like every route).
+`apps/web/src/components/SearchBox.tsx`: client form - highlighted
+snippets rendered from server-produced HTML, a "No results" state and a
+role=alert on failure. `apps/web/src/components/WikiShell.tsx` renders
+<SearchBox /> in the header so the box appears on every wiki page;
+`globals.css` adds the search styles.
+
+Tests: `packages/core/test/search.test.ts` (7: title matches rank above
+body matches, AND semantics across title and body, case-insensitive and
+empty-query handling, highlighting plus HTML escaping, title-only matches
+show the highlighted title, deterministic tie-break by path and the limit
+cap, linkIndex); `apps/web/test/search.test.ts` (3: the expected top
+result for 10 stored queries with a <mark> in every snippet, a title
+match ranking above a body match, a new commit changing the results
+without a restart); `packages/cli/test/search.test.ts` (3: --json shape
+with titleMatch, human output, no results exits 0);
+`apps/web/test/search-box.test.tsx` (2: submits to /api/search and renders
+the highlighted snippet links, shows the no-results message).
+
+Notes (recorded per the working agreement): the first draft of the core
+AND test expected only Beta-Notes for "alpha beta", but both fixture
+pages carry the two tokens across title and body, so the expectation was
+corrected to both, in path order. The index cache is per-process, so a
+future webhook that clears the Next.js caches (M22) also resets it; the
+SHA key already handles in-process commits.

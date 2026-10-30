@@ -16,6 +16,7 @@ import { opDelete } from "./ops/delete.js";
 import { opLint } from "./ops/lint.js";
 import { opMove } from "./ops/move.js";
 import { opRead } from "./ops/read.js";
+import { opSearch } from "./ops/search.js";
 import { opTree } from "./ops/tree.js";
 import { opUpdate } from "./ops/update.js";
 import { defaultIo, errorJson, exitCodeFor, EXIT, type Io } from "./output.js";
@@ -32,6 +33,7 @@ Commands:
   update <path> --content-file F --if-sha S [--message M] [--pr]
   move <path> --to P [--title T] [--message M]
   delete <path> [--message M]
+  search <query...>             Full-text search across titles and content
   lint                          Check naming, .order, links, attachments
 
 Global flags:
@@ -93,6 +95,9 @@ export async function run(
           needStore(),
           requirePositional(parsed, "read", "<path|title|pageId>"),
         );
+        break;
+      case "search":
+        result = await opSearch(needStore(), { query: parsed.positional.join(" ") });
         break;
       case "lint":
         result = await opLint(needStore());
@@ -208,6 +213,11 @@ function humanOutput(command: string, result: unknown): string {
       const r = result as { deleted: string; children: string[]; commit: string | null };
       const kids = r.children.length > 0 ? ` (+ ${r.children.length} sub-pages)` : "";
       return `deleted ${r.deleted}${kids} (commit ${r.commit?.slice(0, 7) ?? "no-op"})`;
+    }
+    case "search": {
+      const r = result as { results: Array<{ title: string; path: string }> };
+      if (r.results.length === 0) return "no results";
+      return r.results.map((x) => `${x.title} (${x.path})`).join("\n");
     }
     default:
       return JSON.stringify(result);
