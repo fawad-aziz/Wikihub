@@ -678,3 +678,54 @@ web route normalizes defensively because sample-wiki's own redirects.json
 uses `/wiki/`-prefixed values. `NextResponse.redirect` is called with an
 explicit 302 (this Next version defaults to 307). The `HEAD:.mailmap` probe
 runs with git stderr swallowed so a missing mailmap stays quiet.
+## M20: The three skills - DONE
+
+`skills/wiki-read/SKILL.md`, `skills/wiki-create/SKILL.md`,
+`skills/wiki-update/SKILL.md`: thin SKILL.md files (frontmatter with name
+and description, when-to-use with the PRD must-do/must-not-do rules, a
+short procedure, the exact CLI calls, three worked examples each, and
+failure handling for not_found, conflict and invalid_title). The two write
+skills document the safety default - agent writes use PR mode unless the
+wiki's `wikihub.config.json` sets `"prMode": false` (a store without PR
+support commits directly and reports a `warning`) - and the commit-message
+rule: the subject names the requesting user and the message ends with the
+`Agent: wikihub-skill` trailer.
+`scripts/skill-eval.ts`: replays the scripted tasks against a temp copy of
+`fixtures/sample-wiki`, driving the CLI in-process through `run()` (the
+same seam the CLI e2e tests use). Tasks: wiki-read (tree, read a nested
+page by path and by title, not_found on a bogus ref); wiki-create (tree
+first, create under Team-Handbook, trailer and user-name checks on the
+commit, invalid_title on a path-separator title, conflict on a duplicate);
+wiki-update (read, a concurrent edit lands, the stale sha conflicts with
+`details.currentSha`, re-read, redo the one-paragraph edit on the fresh
+content, retry succeeds without clobbering the concurrent edit). Every
+file every commit touches is checked to stay inside the wiki folder and
+the working tree must be clean after each task; the eval log goes to
+stdout and the run exits non-zero on any failure. Run with
+`pnpm skill-eval`.
+`packages/storage/src/index.ts`: cross-package fix (recorded here per the
+working agreement - M20 does not name `storage`): the package entry no
+longer re-exports `contract.js`, whose top-level vitest import made the
+whole `@wikihub/storage` graph unloadable outside the test runner -
+`tsx packages/cli/bin/wikihub.ts` crashed at startup with "Vitest cannot
+be imported in a CommonJS module" before this change, so neither the
+skills nor their eval could run the CLI. The storage tests import
+`storeContract` via the relative path `../src/contract.js`, so nothing
+else changed.
+
+Tests: `pnpm skill-eval` is the done-when harness (62 checks): all three
+scripted tasks pass end to end and every commit file (4 files across 3
+commits: the new page plus its .order entry, FAQ.md twice) stays inside
+the wiki folder. The full `pnpm verify` (lint, typecheck, all package
+tests) is green after the storage index change.
+
+Notes (recorded per the working agreement): the eval drives the CLI
+in-process instead of shelling out to tsx so it is deterministic and
+works in restricted environments where spawning a second tsx process
+fails. The fixture wiki's `wikihub.config.json` sets `"prMode": false`,
+so the eval's writes commit directly, matching the documented safety
+default. Conflict details are nested under `details` in the error JSON
+(`baseSha`, `currentSha`, `path`). The ADO title codec percent-encodes
+dashes (a "Release-Process" title becomes `Release%2DProcess.md`), so the
+eval's created page uses a space in the title to keep path assertions
+stable.
