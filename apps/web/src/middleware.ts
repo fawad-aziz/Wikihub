@@ -2,7 +2,7 @@
 // presence of the session cookie (node:crypto is unavailable there) plus the
 // dev-bypass role. Tokens are validated in the server routes.
 import { NextRequest, NextResponse } from "next/server";
-import { SESSION_COOKIE, authGate, devBypassRole, signinUrl } from "./lib/auth";
+import { SESSION_COOKIE, authGate, devBypassRole, signinUrl } from "./lib/auth-edge";
 
 export function middleware(req: NextRequest): NextResponse {
   const hasSession = req.cookies.get(SESSION_COOKIE) !== undefined;
@@ -14,5 +14,7 @@ export function middleware(req: NextRequest): NextResponse {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // /healthz is excluded so the container liveness probe (and the deploy
+  // smoke) reach it without a session.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|healthz).*)"],
 };

@@ -729,3 +729,74 @@ default. Conflict details are nested under `details` in the error JSON
 dashes (a "Release-Process" title becomes `Release%2DProcess.md`), so the
 eval's created page uses a space in the title to keep path assertions
 stable.
+## M21: Container and Azure infrastructure - DONE
+
+`infra/Dockerfile`: three stages (deps, build, run) for `apps/web` -
+workspace `pnpm install`, Next.js build with `output: "standalone"`,
+then the traced server as the non-root `node` user with
+`HOSTNAME=0.0.0.0` and a `/healthz` HEALTHCHECK. Two runtime additions,
+each with a one-line reason: `apk add git` (LocalFsStore shells out to
+git for every read and write in local-wiki mode) and a system-wide
+`git config --system --add safe.directory /wiki` (the mounted wiki is
+root-owned while the app runs as `node`; without it git refuses the
+repo as "dubious ownership" and every wiki read 404s).
+`.dockerignore` keeps the build context small (node_modules, .git,
+.next, .tools).
+`infra/main.bicep` plus `infra/main-dev.bicep` (scale to zero) and
+`infra/main-prod.bicep` (at least one replica) parameterize
+`infra/modules/monitoring.bicep` (Log Analytics + Application
+Insights), `infra/modules/registry.bicep` (ACR), `infra/modules/identity.bicep`
+(user-assigned managed identity) and `infra/modules/containerapp.bicep`
+(managed environment + container app). No ACR admin user, no service
+principals: identity is the managed identity, secrets come from Key
+Vault references, so nothing secret is stored in the repo.
+`.github/workflows/ci.yml` (PR job: docker build, Bicep what-if via
+azure/login OIDC), `.github/workflows/deploy-dev.yml` (push to main:
+OIDC deploy + healthz smoke against the deployed URL) and
+`.github/workflows/deploy-prod.yml` (prod environment approval gate).
+All three use `id-token: write` OIDC login; none takes a client secret
+or password input.
+`apps/web/src/app/healthz/route.ts`: the liveness probe the container
+HEALTHCHECK, the deploy smoke and the local smoke all hit. The auth
+middleware matcher (`apps/web/src/middleware.ts`, asserted by
+`apps/web/test/middleware.test.ts`) excludes `/healthz` so probes reach
+it without a session; every other path still gates.
+`docs/runbook.md`: Entra app registration, GitHub App creation, OIDC
+wiring, Key Vault secret setup and webhook configuration for the real
+deploy.
+`scripts/infra-check.ts` (root `pnpm infra-check`): validates all of
+the above without an Azure subscription - structural checks over the
+Dockerfile, Bicep files, workflows and runbook, a secret scan over the
+shipping files, and - when Docker is available - a real container
+smoke: build the image, git-initialize a temp copy of
+`fixtures/sample-wiki`, run the container against it, wait for
+`/healthz` 200, then load `/wiki/Home` with a signed reader session
+cookie (the dev bypass is refused under the image's production
+NODE_ENV, so the smoke signs a real session with a throwaway secret).
+Every HTTP probe goes through `fetchWithTimeout` (AbortController
+race): Node's fetch hangs forever when the peer accepts the TCP
+connection and drops it before answering (observed with a Docker
+port-forward to a server that is still starting), and the dangling
+promise empties the event loop so the process silently exits 0.
+`apps/web/next.config.mjs` + `apps/web/tsconfig.json`: standalone
+output and a webpack extensionAlias so NodeNext `.js` import
+specifiers resolve in the browser build (with the catch-all routing
+consolidation and the edge-safe auth split in `apps/web/src/lib/auth-edge.ts`,
+these were required to make `apps/web` buildable at all).
+
+Tests: `pnpm infra-check` runs 58 checks - Dockerfile stages,
+standalone, non-root user and dockerignore; Bicep file presence,
+balanced braces, every required resource type, dev scale-to-zero vs
+prod minimum replica; workflow OIDC, what-if, branch trigger, prod
+approval and no-secret patterns; runbook topics; the secret scan; and
+the container smoke (docker build succeeds, container starts, healthz
+answers 200, the sample wiki's Home page renders). All green, twice in
+a row. `pnpm verify` (lint, typecheck, all package tests) is green.
+
+Notes (recorded per the working agreement): `az deployment what-if`
+and the real dev deploy can only run in GitHub Actions - there is no
+`az` CLI on this machine - so the structural Bicep/workflow checks in
+`scripts/infra-check.ts` stand in for those done-when items locally;
+the container smoke, by contrast, runs locally and passes. The smoke's
+Home check verifies status 200 first because the 404 error page also
+contains the word "Home".

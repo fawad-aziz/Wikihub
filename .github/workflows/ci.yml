@@ -5,6 +5,12 @@ on:
   push:
     branches: [main]
 
+env:
+  NODE_VERSION: 22
+
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -13,7 +19,36 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the container image (no push)
+        run: docker build -t wikihub:${{ github.sha }} -f infra/Dockerfile .
+
+  what-if:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Azure OIDC login (no client secret)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Ensure a resource group for the what-if
+        run: az group create -l eastus -n wikihub-whatif --tags purpose=whatif
+      - name: Bicep what-if against the dev template
+        run: >
+          az deployment group what-if
+          --resource-group wikihub-whatif
+          --template-file infra/main-dev.bicep
+          --parameters image=whatif:tag namePrefix=wikihub-whatif
+          githubRepos=wikihub/wiki appBaseUrl=https://whatif.example

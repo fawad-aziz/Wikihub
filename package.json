@@ -11,6 +11,7 @@
     "test": "pnpm -r test",
     "e2e": "pnpm --filter @wikihub/web e2e",
     "skill-eval": "tsx scripts/skill-eval.ts",
+    "infra-check": "tsx scripts/infra-check.ts",
     "loadtest": "tsx scripts/loadtest.ts",
     "build": "pnpm -r build",
     "web": "pnpm --filter @wikihub/web dev",

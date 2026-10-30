@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { middleware } from "../src/middleware";
+import { config, middleware } from "../src/middleware";
 
 // NODE_ENV is declared read-only on NodeJS.ProcessEnv, so mutate through a
 // plain record to exercise the production path.
@@ -48,5 +48,12 @@ describe("middleware", () => {
 
   it("allows the sign-in endpoint without a session", () => {
     expect(middleware(request("/api/auth/signin")).headers.get("location")).toBeNull();
+  });
+
+  it("keeps the health probe out of the auth gate (container liveness)", () => {
+    const pattern = config.matcher[0] as string;
+    const matcher = new RegExp(pattern);
+    expect(matcher.test("/healthz")).toBe(false);
+    expect(matcher.test("/wiki/Home")).toBe(true);
   });
 });
