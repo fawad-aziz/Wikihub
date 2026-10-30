@@ -538,3 +538,62 @@ breadcrumbs link every crumb except the current one and render nothing
 when empty, the TOC pane links headings to their slugs and hides for no
 headings or an h1-only page, the backlinks view lists the inbound pages
 or shows the empty message).
+## M18: Importer: fetch and report - DONE
+
+`packages/cli/src/ops/import.ts`: the `wikihub import ado` operation -
+materializes the source (local Git repo as-is, ADO URL cloned with the
+`WIKIHUB_ADO_TOKEN` env token into a temp dir), reads it through
+`readWikiMeta`, runs the scanners and the (mockable) REST page-id fetch, and
+writes `report.json` + `report.md` to `--out` (default `import-report/`).
+Dry run is the default (IM-01); `--apply` is accepted but M18 is report-only
+(the report carries a note saying so). `--max-path-length` overrides the
+120-char default.
+`packages/cli/src/ops/importScan.ts`: pure scanners - case collisions
+(lower-cased path groups), over-long paths, unsupported ADO syntax blocks
+(`{toc}`, `{code ...}`, `{syntax ...}`, `{include ...}`, mention blocks;
+fenced code skipped), and a built-in secret pattern set (GitHub PATs,
+fine-grained PATs, AWS key ids, Slack tokens) with masked matches (IM-04).
+No gitleaks binary, so no new dependency.
+`packages/cli/src/ops/importRest.ts`: `AdoRestClient` interface,
+`NoopAdoRestClient` (local sources in production) and `HttpAdoRestClient`
+(fetch-based; tests inject a mocked fetch), plus `parseAdoWikiUrl`.
+`packages/cli/src/ops/importReport.ts`: the report shape (counts with
+attachment sizes, page-id map, the six finding categories, full lint
+report, notes) and the `report.md` renderer - the full lint output is
+included so nothing is dropped silently (IM-03).
+`packages/cli/src/main.ts`: wires the `import` command (only `ado`
+subcommand), rejects a `--token` flag (IM-08: tokens come from the
+environment only), and accepts an optional `RunDeps` (mock REST client) for
+tests.
+`fixtures/ado-import-wiki/`: a local fixture imitating an ADO provisioned
+wiki repo with the planted problems: a broken link (Home -> Missing-Page),
+an orphan page (Orphaned, absent from .order), an over-long path (126 chars
+of same-name folder nesting), an unsupported `{code type="bash" ...}` block
+(Release-Notes), a fake GitHub PAT (Home), and a case collision (Tools vs
+tools - present in the mocked REST page list).
+
+Tests: `test/import.test.ts` (14: the dry-run report lists every planted
+problem plus the mocked page-id map and counts, report.md covers every
+section, the dry run writes only the two report files and leaves the source
+HEAD and working tree untouched, `--apply` likewise changes nothing in
+M18, re-running on unchanged input adds no commits and reproduces the
+report (IM-02), a `--token` argv value and a remote source without the
+token env var both fail with usage errors (IM-08), only the `ado`
+subcommand exists; unit tests for the four scanners; `HttpAdoRestClient`
+against mocked fetch responses checks the two ADO endpoints, the page-id
+map and the Basic auth header).
+
+Notes (recorded per the working agreement): ADO stores wiki paths
+case-sensitively but a clone onto a case-insensitive filesystem (Windows,
+macOS) collapses names that differ only in case, so a case collision cannot
+be planted as two local files - the fixture keeps `Tools.md` only and the
+mocked REST page list carries both `Tools` and `tools`; the collision
+scanner therefore unions local file names with the REST page list. ADO
+REST behaviour is assumed from the documented endpoints (`GET
+{_apis/wiki/wikis}` to resolve the wiki id by name, then
+`GET {_apis/wiki/wikis/{id}/pages}`, api-version 7.1, `Authorization:
+Basic base64(":token")`) and tested against mocked responses only, not a
+live ADO. A dry run exits 0 even with findings - the report is the
+artifact, and blocking (IM-04) happens at push time in M19. The over-long
+limit of 120 chars is a warning threshold, configurable via
+`--max-path-length`.

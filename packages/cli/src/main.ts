@@ -13,6 +13,9 @@ import {
 import { defaultAuthor } from "./ops/common.js";
 import { opCreate } from "./ops/create.js";
 import { opDelete } from "./ops/delete.js";
+import { opImportAdo } from "./ops/import.js";
+import type { ImportReport } from "./ops/importReport.js";
+import { type AdoRestClient } from "./ops/importRest.js";
 import { opLint } from "./ops/lint.js";
 import { opMove } from "./ops/move.js";
 import { opRead } from "./ops/read.js";
@@ -35,6 +38,8 @@ Commands:
   delete <path> [--message M]
   search <query...>             Full-text search across titles and content
   lint                          Check naming, .order, links, attachments
+  import ado --source <path|url> [--out DIR] [--apply]
+                                Import an ADO wiki: dry-run report (default)
 
 Global flags:
   --wiki NAME    Select a wiki (multi-wiki setups)
@@ -49,10 +54,16 @@ Exit codes:
  * Runs the CLI for one invocation and returns the exit code. Never calls
  * process.exit, so tests (and the web action layer) can drive it in-process.
  */
+/** Optional injected dependencies (tests mock the ADO REST API). */
+export interface RunDeps {
+  adoRest?: AdoRestClient;
+}
+
 export async function run(
   argv: string[],
   io: Io = defaultIo,
   env: NodeJS.ProcessEnv = process.env,
+  deps: RunDeps = {},
 ): Promise<number> {
   let parsed: ParsedArgs;
   try {
@@ -142,6 +153,25 @@ export async function run(
           author,
         });
         break;
+      case "import": {
+        if (parsed.positional[0] !== "ado")
+          throw new UsageError(
+            "Usage: wikihub import ado --source <path|url> [--out DIR] [--apply]",
+          );
+        if (parsed.flags.has("token"))
+          throw new UsageError(
+            "Tokens come from the WIKIHUB_ADO_TOKEN environment variable, never from the command line (IM-08)",
+          );
+        result = await opImportAdo({
+          source: flagString(parsed.flags, "source"),
+          out: flagStringOpt(parsed.flags, "out") ?? "import-report",
+          apply: flagBool(parsed.flags, "apply"),
+          maxPathLength: flagInt(parsed.flags, "max-path-length"),
+          rest: deps.adoRest,
+          env,
+        });
+        break;
+      }
       default:
         throw new UsageError(`Unknown command "${command}". Run "wikihub help" for usage.`);
     }
@@ -218,6 +248,11 @@ function humanOutput(command: string, result: unknown): string {
       const r = result as { results: Array<{ title: string; path: string }> };
       if (r.results.length === 0) return "no results";
       return r.results.map((x) => `${x.title} (${x.path})`).join("\n");
+    }
+    case "import": {
+      const r = result as ImportReport;
+      const mode = r.dryRun ? "dry run" : "apply";
+      return `import ${mode}: ${r.counts.pages} pages, ${r.totalFindings} finding(s) - report in ${r.out}/report.md`;
     }
     default:
       return JSON.stringify(result);
