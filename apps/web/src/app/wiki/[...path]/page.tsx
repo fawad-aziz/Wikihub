@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { readWikiMeta, treeOf } from "@wikihub/cli";
 import { getStore } from "../../../lib/store";
-import { walkPath } from "../../../lib/page";
+import { pageHref, walkPath } from "../../../lib/page";
 import { renderPage } from "../../../lib/render";
 import { WikiShell } from "../../../components/WikiShell";
 import { PageRenderer } from "../../../components/PageRenderer";
@@ -37,6 +37,12 @@ export default async function WikiPage({ params }: { params: { path: string[] } 
   const page = await renderPage(store, tree, meta.redirects, node);
   return (
     <WikiShell tree={tree} currentPath={node.path} onReorder={reorderAction}>
+      <div className="wikihub-tabs">
+        <span className="wikihub-tab wikihub-tab-active">Page</span>
+        <a className="wikihub-tab" href={`${pageHref(node.path)}/history`}>
+          History
+        </a>
+      </div>
       <PageToolbar
         title={node.title}
         path={node.path}

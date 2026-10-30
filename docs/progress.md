@@ -477,3 +477,36 @@ pages carry the two tokens across title and body, so the expectation was
 corrected to both, in path order. The index cache is per-process, so a
 future webhook that clears the Next.js caches (M22) also resets it; the
 SHA key already handles in-process commits.
+## M16: History and diff - DONE
+
+`apps/web/src/lib/diff.ts`: pure lineDiff - an LCS table over the lines of
+two texts, mismatch blocks emitted as every removed line first then every
+added line, a missing side treated as empty. No I/O.
+`apps/web/src/lib/history.ts`: pageHistory (store.log filtered to the
+page's file, newest first) and pageDiff (readFileAt at both revisions,
+lineDiff).
+`apps/web/src/components/HistoryView.tsx`: commit list (message, author,
+ISO date), a GET compare form with one option per commit (defaults: the
+latest commit against its predecessor), and the highlighted diff (green
+add / red remove / plain same lines).
+`apps/web/src/app/wiki/[...path]/history/page.tsx`: the History tab route
+- resolves the page, loads the history, and with ?from= and ?to= (both
+must be commits of this page) renders the diff.
+`apps/web/src/app/wiki/[...path]/page.tsx`: a Page | History tab bar on
+every page; `globals.css` adds the tab, history-list and diff styles.
+
+Tests: `test/history.test.ts` (6: lineDiff marks added/removed/unchanged
+in order and handles empty sides, a page edited three times lists its
+commits newest first with sha/author/date, pre-rename revisions are
+followed through a rename, pageDiff highlights added and removed lines
+between two revisions, a missing revision diffs against empty);
+`test/history-view.test.tsx` (3: entries render author/date/message, the
+diff highlights the add and remove lines with their classes, the compare
+form offers one option per commit).
+
+Notes (recorded per the working agreement): rename following works for
+LocalFsStore because log uses git log --follow (the last rename chain);
+the GitHub API has no --follow parameter, so GitHubStore lists commits
+that touched the current path only - pre-rename revisions are not
+followed there. That is an API limitation, recorded rather than worked
+around.

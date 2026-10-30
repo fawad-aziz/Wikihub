@@ -440,3 +440,76 @@ a:hover {
   font-size: 0.85rem;
   color: #666;
 }
+
+.wikihub-tabs {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid #e1e4e8;
+  margin-bottom: 1rem;
+}
+
+.wikihub-tab {
+  padding: 0.35rem 0.75rem;
+  text-decoration: none;
+  color: var(--wikihub-muted, #666);
+  border-bottom: 2px solid transparent;
+}
+
+.wikihub-tab-active {
+  color: #24292f;
+  border-bottom-color: #0969da;
+  font-weight: 600;
+}
+
+.wikihub-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wikihub-history-entry {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #eaecef;
+}
+
+.wikihub-history-message {
+  font-weight: 600;
+}
+
+.wikihub-history-author {
+  color: var(--wikihub-muted, #666);
+}
+
+.wikihub-history-date {
+  color: var(--wikihub-muted, #666);
+  font-size: 0.85rem;
+}
+
+.wikihub-history-compare {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 1rem;
+}
+
+.wikihub-diff {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.85rem;
+  border: 1px solid #e1e4e8;
+  border-radius: 4px;
+}
+
+.wikihub-diff-line {
+  padding: 0 0.5rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.wikihub-diff-add {
+  background: #e6ffec;
+}
+
+.wikihub-diff-remove {
+  background: #ffebe9;
+}
