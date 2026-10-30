@@ -149,7 +149,7 @@ describe("wikihub import ado (dry run against a local ADO fixture)", () => {
     expect(readdirSync(out).sort()).toEqual(["report.json", "report.md"]);
   });
 
-  it("--apply changes nothing in the wiki either (M18 is report-only)", async () => {
+  it("--apply without a configured wiki store is a usage error (M19)", async () => {
     const src = seedAdoFixture();
     const out = tmp("wikihub-import-out-");
     const before = gitOut(src, "rev-parse", "HEAD").trim();
@@ -158,12 +158,11 @@ describe("wikihub import ado (dry run against a local ADO fixture)", () => {
       {},
       mockRest({}),
     );
-    expect(res.code).toBe(0);
+    expect(res.code).toBe(6);
+    expect(res.err).toContain("WIKIHUB_REPO");
     expect(gitOut(src, "rev-parse", "HEAD").trim()).toBe(before);
     expect(gitOut(src, "status", "--porcelain")).toBe("");
-    const report = readReport(out);
-    expect(report.dryRun).toBe(false);
-    expect(Array.isArray(report.notes) && report.notes.length > 0).toBe(true);
+    expect(readdirSync(out)).toEqual([]);
   });
 
   it("IM-02: re-running on unchanged input adds no commits and reproduces the report", async () => {

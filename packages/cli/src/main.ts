@@ -38,8 +38,10 @@ Commands:
   delete <path> [--message M]
   search <query...>             Full-text search across titles and content
   lint                          Check naming, .order, links, attachments
-  import ado --source <path|url> [--out DIR] [--apply]
-                                Import an ADO wiki: dry-run report (default)
+  import ado --source <path|url> [--out DIR] [--apply] [--squash | --delta]
+                                [--max-path-length N] [--max-file-size BYTES] [--workitem-base URL]
+                                Import an ADO wiki: dry-run report (default);
+                                --apply writes through the wiki store
 
 Global flags:
   --wiki NAME    Select a wiki (multi-wiki setups)
@@ -162,13 +164,23 @@ export async function run(
           throw new UsageError(
             "Tokens come from the WIKIHUB_ADO_TOKEN environment variable, never from the command line (IM-08)",
           );
+        const apply = flagBool(parsed.flags, "apply");
+        const squash = flagBool(parsed.flags, "squash");
+        const delta = flagBool(parsed.flags, "delta");
+        if (squash && delta) throw new UsageError("--squash and --delta are mutually exclusive");
         result = await opImportAdo({
           source: flagString(parsed.flags, "source"),
           out: flagStringOpt(parsed.flags, "out") ?? "import-report",
-          apply: flagBool(parsed.flags, "apply"),
+          apply,
           maxPathLength: flagInt(parsed.flags, "max-path-length"),
+          maxFileSize: flagInt(parsed.flags, "max-file-size"),
+          workItemBase: flagStringOpt(parsed.flags, "workitem-base"),
+          squash,
+          delta,
           rest: deps.adoRest,
           env,
+          target: apply ? needStore() : undefined,
+          author,
         });
         break;
       }
@@ -252,7 +264,11 @@ function humanOutput(command: string, result: unknown): string {
     case "import": {
       const r = result as ImportReport;
       const mode = r.dryRun ? "dry run" : "apply";
-      return `import ${mode}: ${r.counts.pages} pages, ${r.totalFindings} finding(s) - report in ${r.out}/report.md`;
+      const applied =
+        r.apply === null
+          ? ""
+          : `; ${r.apply.commits} commit(s) [${r.apply.mode}]${r.apply.noOp ? " (no-op)" : ""}`;
+      return `import ${mode}: ${r.counts.pages} pages, ${r.totalFindings} finding(s)${applied} - report in ${r.out}/report.md`;
     }
     default:
       return JSON.stringify(result);

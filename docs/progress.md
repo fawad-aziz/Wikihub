@@ -597,3 +597,84 @@ live ADO. A dry run exits 0 even with findings - the report is the
 artifact, and blocking (IM-04) happens at push time in M19. The over-long
 limit of 120 chars is a warning threshold, configurable via
 `--max-path-length`.
+
+## M19: Importer: transform, write, redirects - DONE
+
+`packages/cli/src/ops/importTransform.ts`: the pure transform step (IM-03) -
+`?pageId=N` link hrefs become relative wiki links through the page id map
+(anchors kept), `#1234` work item references become full ADO work item links
+when a base URL is known (explicit `--workitem-base` or inferred from a
+remote ADO source URL), and `@{GUID}`/`@<GUID>` mentions become display names
+through the user map. Unresolvable references are left in place and
+collected as issues. Code fences and inline code are never touched; CRLF-safe.
+`packages/cli/src/ops/importHistory.ts`: reads the source repo's Git history
+oldest-first (authors, dates, full file lists) and applies the source's
+`.mailmap` in-house (IM-06): the rules file is read from the working tree
+(falling back to `HEAD:.mailmap`) and the gitmailmap(5) forms are parsed and
+applied by this module.
+`packages/cli/src/ops/importApply.ts`: writes the import through the
+WikiStore (IM-05 to IM-09). Three modes: replay (default - one target commit
+per source commit with the original author and date), squash (one commit for
+the whole history, authored as the configured user) and delta (only the
+changes since the last import commit). Every import commit subject carries an
+`import-source: <40-hex>` marker so a re-run knows what is already in the
+target; a replay takes over the target root (files absent from the source
+commit are deleted); a squash marks the entire source history as imported, so
+a replay after a squash is a no-op. `redirects.json` (page id -> plain wiki
+path, 2-space JSON, byte-identical across modes) is written with the import.
+`packages/cli/src/ops/importReport.ts`: new report fields - `largeFiles`
+(pages and attachments over `--max-file-size`, default 5 MiB, sorted by path,
+IM-07) and `unresolved.pageIds`/`unresolved.mentions` (deduped and sorted,
+collected by transforming every HEAD page, IM-03); `totalFindings` counts
+them.
+`packages/cli/src/ops/import.ts`: orchestrates the apply path - `--apply`
+now requires a configured target wiki (`WIKIHUB_REPO` or the store env
+vars), else a usage error (IM-01/IM-03: a report claiming a write happened
+when no store was configured would be a lie); `--squash`/`--delta` select
+the mode, `--max-file-size` (bytes) and `--workitem-base` pass through.
+`packages/cli/src/ops/importRest.ts`: optional `fetchUserMap?()` on
+`AdoRestClient` - the wiki REST API has no display-name endpoint, so
+`HttpAdoRestClient` does not implement it (tests inject a mock); when absent
+the user map is empty. Keys are lower-cased.
+`packages/cli/src/main.ts`: wires the new flags; human output shows
+`; N commit(s) [mode] (no-op)` after an apply.
+`apps/web/src/app/r/route.ts`: the `/r` route (FR-23) - reads
+`redirects.json` from the wiki root and 302-redirects a `?pageId=N` (or full
+old ADO url via `?url=`) to the mapped page, normalizing defensively (a
+leading `/` or `wiki/` prefix, `#frag`, `.md`). Unknown pageIds 404,
+unparseable requests 400.
+`fixtures/ado-clean-wiki/`: a small clean ADO wiki (5 pages, one 34-byte
+attachment) used by the apply tests.
+
+Tests: `test/import-transform.test.ts` (7: mapped pageId links rewritten with
+anchors kept, unmapped pageId links left + issue, pageId links in code fences
+ignored, #1234 rewritten to work item links / skipped in code and anchors /
+left without a base, mapped mentions resolved and unmapped reported);
+`test/import-apply.test.ts` (6: IM-05 squash writes one commit, generates
+redirects.json and keeps lint clean; IM-02 a second --apply on unchanged
+input makes zero commits in both squash and replay; IM-05/IM-06 replay
+preserves history, mailmapped authors and dates; IM-09 delta touches exactly
+the changed files; IM-07 a file over --max-file-size is flagged in the
+report; IM-03 unresolved refs are reported and left in place);
+`test/import.test.ts` (the M18 --apply test updated: apply now requires a
+configured store and exits 6 naming WIKIHUB_REPO);
+`apps/web/test/redirect-route.test.ts` (5: a known pageId 302-redirects to
+/wiki/<path>, /wiki/-prefixed values normalize, a full old ADO url works,
+unknown pageIds 404, unparseable requests 400).
+
+Notes (recorded per the working agreement): the installed git
+(2.56.0.windows.2) does not apply the working-tree .mailmap even with
+`git log --use-mailmap` - verified with GIT_TRACE_FSYSCALLS (the file is
+never opened; an explicit `mailmap.file` config is ignored too) - so the
+mailmap rules are parsed and applied in `importHistory.ts`, and
+`--use-mailmap` is deliberately not passed (on builds where it works it
+would double-map). `WikiStore.log()` only exposes commit subjects, and
+`storage` is out of M19 scope, so the `import-source` marker lives in the
+commit subject. The ADO users map comes from the optional `fetchUserMap`
+injection; no REST endpoint was invented for it. A `#1234` reference is
+assumed to link to `<base>/_workitems/edit/1234` (assumption; no live ADO
+used). redirects.json values are plain wiki paths (no `/wiki/` prefix); the
+web route normalizes defensively because sample-wiki's own redirects.json
+uses `/wiki/`-prefixed values. `NextResponse.redirect` is called with an
+explicit 302 (this Next version defaults to 307). The `HEAD:.mailmap` probe
+runs with git stderr swallowed so a missing mailmap stays quiet.

@@ -6,6 +6,8 @@
 export interface AdoRestClient {
   /** Fetches the ADO page id -> wiki path map (paths without `.md`). */
   fetchPageIdMap(): Promise<Record<string, string>>;
+  /** Optional: lower-cased user GUID -> display name (the wiki REST API has no such endpoint). */
+  fetchUserMap?(): Promise<Record<string, string>>;
 }
 
 /** No REST backend (local sources in production). */
