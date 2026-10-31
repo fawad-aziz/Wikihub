@@ -206,6 +206,39 @@ describe("performReorder", () => {
     "Tips-%26-Tricks",
   ];
 
+  it("keeps orphan pages out of the committed .order when the tree lists them", async () => {
+    const { dir, store } = fresh();
+    // The drag-and-drop client sends the whole tree order, which includes
+    // orphan pages (present in the tree, absent from .order). Reordering
+    // only rearranges the ordered pages; orphans stay out of the file.
+    const withOrphan = [
+      "Setup-Guide",
+      "CI-%2D-Pipeline",
+      "Team-Handbook",
+      "Release-Notes",
+      "Architecture-Overview",
+      "QA-Checklist",
+      "Home",
+      "Old-Notes",
+      "FAQ",
+      "Tips-%26-Tricks",
+    ];
+    const res = await performReorder(store, baseEnv, contrib(), { dir: "", order: withOrphan });
+    expect(res.ok).toBe(true);
+    const order = git(dir, ["show", "HEAD:.order"]).trim().split("\n");
+    expect(order).toEqual([
+      "Setup-Guide",
+      "CI-%2D-Pipeline",
+      "Team-Handbook",
+      "Release-Notes",
+      "Architecture-Overview",
+      "QA-Checklist",
+      "Home",
+      "FAQ",
+      "Tips-%26-Tricks",
+    ]);
+  });
+
   it("reorders root pages and commits only the .order file", async () => {
     const { dir, store } = fresh();
     const next = [

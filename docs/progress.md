@@ -989,3 +989,34 @@ Notes (recorded per the working agreement):
   `"type": "module"`, Playwright 1.64), so loading them aborts any full
   e2e suite run. They were added in M12 and never ran in CI.
 - No new dependencies.
+
+## Post-M23: e2e suite repair - DONE
+
+- Replaced top-level `__dirname` (invalid in the ESM specs, added in
+  M12 and never run) with `dirname(fileURLToPath(import.meta.url))`;
+  Playwright runs with `workers: 1` because the suites share one
+  scratch repo.
+- App bug fixed: `LocalFsStore` served stale file lists after external
+  HEAD moves (webhook / other CLI / e2e resets). The tree cache is now
+  keyed by the HEAD SHA and validated on each read; regression tests
+  in `packages/storage/test/local.tree.test.ts`.
+- App bug fixed: drag-reorder on a wiki with orphan pages always 400'd
+  because the DnD client sends the whole tree, including orphans
+  absent from `.order`. `performReorder` now tolerates tree orphans,
+  still rejects invented page names (400), and commits only names
+  already in the current order.
+- Assumption (Playwright 1.64.1): `getByRole("listitem", { name: ... })`
+  does not match name-from-content, even for a bare `<li>` (minimal
+  repro; `ariaSnapshot()` shows the name yet the match returns 0).
+  The delete test uses `dialog.getByText("Windows", { exact: true })`.
+- The reorder/delete suite calls `resetToSeed()` before the first
+  `goto` (the stale sidebar tree caused a 400) and waits for
+  `**/wiki/Home` after deleting a root page (redirect target).
+- `testTimeout` raised to 20000 in the web and cli vitest configs: the
+  5 s default cascades on this slow box (the cli write suite shares
+  one repo; a timed-out test leaves git locks). Unrelated to the
+  code changes.
+- E2E must run unsandboxed on this machine: the specs' `lintOk()`
+  helper spawns tsx, whose `os.userInfo()` fails in the sandbox
+  (`uv_os_get_passwd ENOMEM`).
+- No new dependencies.

@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 
 // E2E for M12 (create and edit UI). Runs against the scratch copy of the
@@ -7,7 +8,8 @@ import { expect, test } from "@playwright/test";
 // server runs with WIKIHUB_DEV_ROLE=admin (playwright.config.ts), so the
 // signed-in user is the dev-bypass user and commits are authored "Dev admin".
 
-const repoDir = resolve(__dirname, "..", "..", ".wikihub-dev", "sample-wiki");
+const specDir = dirname(fileURLToPath(import.meta.url));
+const repoDir = resolve(specDir, "..", "..", "..", ".wikihub-dev", "sample-wiki");
 
 function git(args: string[]): string {
   return execFileSync("git", ["-C", repoDir, ...args], { encoding: "utf8" });
@@ -18,6 +20,11 @@ function resetToSeed(): void {
   const seed = git(["log", "--format=%H", "--grep=dev: seed sample wiki"]).trim().split("\n")[0]!;
   git(["reset", "--hard", seed]);
 }
+
+/** Leaves the scratch wiki seeded for the next spec file. */
+test.afterAll(() => {
+  resetToSeed();
+});
 
 async function createPage(page: import("@playwright/test").Page, title: string, content: string) {
   await page.goto("/wiki/new");

@@ -7,6 +7,9 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./e2e",
   timeout: 30_000,
+  // Both write-heavy spec files mutate the same scratch repo
+  // (.wikihub-dev/sample-wiki), so files must run in a single worker.
+  workers: 1,
   use: {
     baseURL: "http://127.0.0.1:3100",
   },

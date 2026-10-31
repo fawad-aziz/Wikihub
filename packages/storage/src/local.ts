@@ -41,8 +41,9 @@ function gitExecBuffer(root: string, args: string[]): Promise<Buffer> {
  */
 export class LocalFsStore implements WikiStore {
   readonly capabilities = { pr: false } as const;
-  /** File path -> blob SHA at HEAD; built lazily from one `ls-tree` call. */
-  private treeCache: Map<string, string> | null = null;
+  /** File path -> blob SHA at HEAD, keyed by the HEAD SHA so that a HEAD
+   *  moved outside the store (webhook, other CLI, e2e reset) invalidates it. */
+  private treeCache: { sha: string; map: Map<string, string> } | null = null;
 
   constructor(private readonly root: string) {}
 
@@ -51,7 +52,8 @@ export class LocalFsStore implements WikiStore {
   }
 
   private async treeAtHead(): Promise<Map<string, string>> {
-    if (this.treeCache !== null) return this.treeCache;
+    const sha = await this.head();
+    if (this.treeCache !== null && this.treeCache.sha === sha) return this.treeCache.map;
     const out = await this.git("ls-tree", "-r", "-z", "HEAD");
     const map = new Map<string, string>();
     for (const entry of out.split("\0")) {
@@ -61,7 +63,7 @@ export class LocalFsStore implements WikiStore {
       const name = entry.slice(tab + 1);
       if (sha !== undefined && sha.length === 40) map.set(name, sha);
     }
-    this.treeCache = map;
+    this.treeCache = { sha, map };
     return map;
   }
 

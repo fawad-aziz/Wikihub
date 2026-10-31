@@ -1,7 +1,7 @@
 // M13: server-side orchestration for move, delete and reorder (FR-06, FR-07,
 // FR-08). Plain functions so they are unit-testable; the thin "use server"
 // wrappers in src/actions/* resolve the session cookie and call these.
-import { opDelete, opMove, opPreviewMove, readWikiMeta } from "@wikihub/cli";
+import { opDelete, opMove, opPreviewMove, readWikiMeta, type WikiMeta } from "@wikihub/cli";
 import { serializeOrder } from "@wikihub/core";
 import type { WikiStore } from "@wikihub/storage";
 import { authorOf, guardedActor, mapError } from "./actions";
@@ -124,6 +124,10 @@ function sameOrder(current: string[], next: string[]): boolean {
   return current.every((name, index) => name === next[index]);
 }
 
+function dirHasPage(meta: WikiMeta, dir: string, name: string): boolean {
+  return meta.pages[dir === "" ? name : `${dir}/${name}`] !== undefined;
+}
+
 /** Rewrites one .order file; the commit touches nothing else (FR-08). */
 export async function performReorder(
   store: WikiStore,
@@ -141,18 +145,30 @@ export async function performReorder(
       return { ok: false, status: 404, reason: "Page not found" };
     }
     const current = meta.orders[dir] ?? [];
-    if (!isPermutation(current, args.order)) {
+    // The drag-and-drop client sends the whole tree order, which includes
+    // orphan pages (present in the tree, absent from .order). Reordering
+    // only rearranges the ordered pages; orphans stay out of the file, and
+    // names that exist in no tree are rejected with 400.
+    if (!args.order.every((name) => dirHasPage(meta, dir, name))) {
       return {
         ok: false,
         status: 400,
         reason: "The page list changed since the tree was loaded",
       };
     }
-    if (sameOrder(current, args.order)) return { ok: true, sha: head, commit: null };
+    const order = args.order.filter((name) => current.includes(name));
+    if (!isPermutation(current, order)) {
+      return {
+        ok: false,
+        status: 400,
+        reason: "The page list changed since the tree was loaded",
+      };
+    }
+    if (sameOrder(current, order)) return { ok: true, sha: head, commit: null };
     const orderFile = dir === "" ? ".order" : `${dir}/.order`;
     const result = await store.writeFiles({
       baseSha: head,
-      writes: { [orderFile]: serializeOrder(args.order) },
+      writes: { [orderFile]: serializeOrder(order) },
       deletes: [],
       message: `Reorder pages in ${dir === "" ? "the wiki root" : dir}`,
       author: authorOf(gate.actor),
