@@ -16,6 +16,8 @@ interface SidebarProps {
   currentPath: string | null;
   /** When set, sibling rows can be reordered by drag and drop (FR-08). */
   onReorder?: (args: ReorderArgs) => void;
+  /** When true, the whole navigation panel is hidden. */
+  hidden?: boolean;
 }
 
 function nodeKey(node: TreeNode): string {
@@ -55,7 +57,7 @@ interface DragState {
  * directory become drag-and-drop reorderable and the new order is reported
  * as encoded page names (FR-08).
  */
-export function Sidebar({ tree, currentPath, onReorder }: SidebarProps) {
+export function Sidebar({ tree, currentPath, onReorder, hidden }: SidebarProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() =>
     defaultCollapsed(tree, currentPath),
   );
@@ -87,7 +89,7 @@ export function Sidebar({ tree, currentPath, onReorder }: SidebarProps) {
   };
 
   return (
-    <nav aria-label="Wiki pages" className="wikihub-sidebar">
+    <nav id="wikihub-sidebar" aria-label="Wiki pages" className="wikihub-sidebar" hidden={hidden}>
       <ul className="wikihub-tree">
         {tree.map((node) => (
           <TreeItem

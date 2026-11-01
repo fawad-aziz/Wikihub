@@ -85,10 +85,32 @@ a:hover {
   text-decoration: none;
 }
 
+.wikihub-nav-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 12px;
+  padding: 6px;
+  border: 1px solid var(--wikihub-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--wikihub-fg);
+  cursor: pointer;
+}
+
+.wikihub-nav-toggle:hover {
+  border-color: var(--wikihub-accent);
+  color: var(--wikihub-accent);
+}
+
 .wikihub-body {
   display: grid;
   grid-template-columns: 280px 1fr;
   min-height: calc(100vh - 56px);
+}
+
+.wikihub-layout-nav-hidden .wikihub-body {
+  grid-template-columns: 1fr;
 }
 
 .wikihub-sidebar {
