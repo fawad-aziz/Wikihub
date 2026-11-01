@@ -602,3 +602,105 @@ a:hover {
     color: #e3b341;
   }
 }
+
+/* New-page form (FR-04) */
+.wikihub-newpage-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.wikihub-newpage-row .wikihub-field {
+  flex: 1;
+}
+
+.wikihub-counter {
+  color: var(--wikihub-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  padding-bottom: 9px;
+}
+
+.wikihub-counter-warn {
+  color: #cf222e;
+  font-weight: 600;
+}
+
+.wikihub-hint {
+  color: #d4a72c;
+  margin: -8px 0 12px;
+  font-size: 0.9em;
+}
+
+.wikihub-dest {
+  color: var(--wikihub-muted);
+  margin: -8px 0 16px;
+  font-size: 0.9em;
+}
+
+.wikihub-dest code {
+  background: var(--wikihub-code-bg);
+  border-radius: 4px;
+  padding: 0.1em 0.4em;
+}
+
+.wikihub-actions-split {
+  justify-content: space-between;
+  border-top: 1px solid var(--wikihub-border);
+  padding-top: 16px;
+}
+
+.wikihub-button-small {
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+.wikihub-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wikihub-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.wikihub-toolbar button {
+  border: 1px solid var(--wikihub-border);
+  background: var(--wikihub-sidebar-bg);
+  color: var(--wikihub-fg);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.wikihub-toolbar button:hover {
+  border-color: var(--wikihub-accent);
+  color: var(--wikihub-accent);
+}
+
+.wikihub-toolbar button[data-tool="Bold"] {
+  font-weight: 700;
+}
+
+.wikihub-toolbar button[data-tool="Italic"] {
+  font-style: italic;
+}
+
+.wikihub-toolbar button[data-tool="Inline code"] {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.wikihub-toolbar button[data-tool="Heading 2"] {
+  font-weight: 600;
+}
+
+.wikihub-toolbar button[data-tool="Quote"] {
+  font-style: italic;
+}

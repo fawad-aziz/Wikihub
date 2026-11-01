@@ -118,4 +118,52 @@ describe("NewPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create page" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/already exists/i);
   });
+
+  it("focuses the title field on mount", () => {
+    renderNewPage();
+    expect(screen.getByLabelText("Title")).toHaveFocus();
+  });
+
+  it("shows a live hint while the title contains a path separator", () => {
+    renderNewPage();
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Bad/Title" } });
+    expect(screen.getByText(/path separator/i)).toBeInTheDocument();
+  });
+
+  it("shows a live character counter while typing", () => {
+    renderNewPage();
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "My Page" } });
+    expect(screen.getByText("7 / 200")).toBeInTheDocument();
+  });
+
+  it("previews the file name the page will be created with", () => {
+    renderNewPage();
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "My Page" } });
+    expect(screen.getByText("Setup-Guide/My-Page.md")).toBeInTheDocument();
+  });
+
+  it("links Cancel back to the parent page", () => {
+    renderNewPage();
+    expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute(
+      "href",
+      "/wiki/Setup%20Guide",
+    );
+  });
+
+  it("creates the page when Enter is pressed in the title field", async () => {
+    const { onCreate } = renderNewPage();
+    const input = screen.getByLabelText("Title");
+    fireEvent.change(input, { target: { value: "My Page" } });
+    fireEvent.submit(input.closest("form") as Element);
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
+  });
+
+  it("inserts the title as a heading into an empty editor", async () => {
+    renderNewPage();
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "My Page" } });
+    fireEvent.click(screen.getByRole("button", { name: "Insert heading" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Markdown source")).toHaveValue("# My Page\n"),
+    );
+  });
 });

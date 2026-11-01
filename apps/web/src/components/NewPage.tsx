@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { validateTitle, type PageNode } from "@wikihub/core";
+import { useMemo, useState } from "react";
+import { MAX_TITLE_LENGTH, titleToFileName, validateTitle, type PageNode } from "@wikihub/core";
 import type { ActionResult } from "../lib/actions";
 import { pageHref } from "../lib/page";
 import { uploadFileAsMarkdown } from "../lib/upload";
@@ -36,18 +36,63 @@ function flatten(nodes: PageNode[], depth: number): TreeEntry[] {
   return entries;
 }
 
-/** New-page form: title, parent picker, and a markdown editor (FR-04). */
+/** Friendly, specific message for each invalid_title reason (PRD section 4). */
+const REASON_HINTS: Record<string, string> = {
+  path_separator: "Titles can't contain path separators (/ or \\).",
+  too_long: `Titles are limited to ${MAX_TITLE_LENGTH} characters.`,
+  control_character: "Titles can't contain control characters.",
+  leading_or_trailing_dot: "Titles can't start or end with a dot.",
+  reserved_name: "That name is reserved for the wiki layout.",
+};
+
+/** Live hint while typing; "empty" only surfaces on submit. */
+function hintFor(reason: string | undefined): string | null {
+  if (reason === undefined || reason === "empty") return null;
+  return REASON_HINTS[reason] ?? "This title can't be used.";
+}
+
+/** The encoded file path the page will be created with, or null. */
+function titleFileName(title: string, parent: string, ok: boolean): string | null {
+  if (!ok || title === "") return null;
+  try {
+    const name = titleToFileName(title);
+    return (parent === "" ? name : `${parent}/${name}`) + ".md";
+  } catch {
+    return null;
+  }
+}
+
+function parentTitleOf(entries: TreeEntry[], path: string): string {
+  const entry = entries.find(({ node }) => node.path === path);
+  return entry?.node.title ?? "the chosen parent";
+}
+
+/** Starts the page with its own `# title` heading (FR-04). */
+function withHeading(content: string, title: string): string {
+  if (/^#\s/.test(content)) return content;
+  const line = `# ${title}`;
+  return content === "" ? `${line}\n` : `${line}\n\n${content}`;
+}
+
+/**
+ * New-page form (FR-04): live title validation with a character counter, a
+ * preview of the file name the page will be created with, a markdown editor
+ * with live preview, and Cancel back to the parent. The server action
+ * enforces the contributor role (FR-10).
+ */
 export function NewPage({ tree, parentPath, parentTitle, onCreate, onCreated }: NewPageProps) {
   const [title, setTitle] = useState("");
   const [parent, setParent] = useState(parentPath);
   const [content, setContent] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const entries = flatten(tree, 1);
+  const entries = useMemo(() => flatten(tree, 1), [tree]);
+  const trimmed = title.trim();
+  const check = validateTitle(trimmed);
+  const hint = check.ok ? null : hintFor(check.reason);
+  const preview = titleFileName(trimmed, parent, check.ok);
 
   async function handleCreate() {
-    const trimmed = title.trim();
-    const check = validateTitle(trimmed);
     if (!check.ok) {
       setError(`Invalid title: ${check.reason ?? "invalid"}`);
       return;
@@ -68,17 +113,39 @@ export function NewPage({ tree, parentPath, parentTitle, onCreate, onCreated }: 
     setError(result.reason);
   }
 
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void handleCreate();
+  }
+
   return (
-    <div className="wikihub-newpage">
+    <form className="wikihub-newpage" onSubmit={handleSubmit}>
       <h1>{parentTitle === "" ? "New page" : `New page under ${parentTitle}`}</h1>
-      <label className="wikihub-field">
-        <span>Title</span>
-        <input
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          placeholder="Page title"
-        />
-      </label>
+
+      <div className="wikihub-newpage-row">
+        <label className="wikihub-field">
+          <span>Title</span>
+          <input
+            autoFocus
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder={parentTitle === "" ? "Page title" : `Page title under ${parentTitle}`}
+            aria-invalid={trimmed !== "" && !check.ok ? true : undefined}
+          />
+        </label>
+        {title !== "" && (
+          <span className={check.ok ? "wikihub-counter" : "wikihub-counter wikihub-counter-warn"}>
+            {title.length} / {MAX_TITLE_LENGTH}
+          </span>
+        )}
+      </div>
+
+      {hint !== null && (
+        <p className="wikihub-hint" role="status">
+          {hint}
+        </p>
+      )}
+
       <label className="wikihub-field">
         <span>Parent page</span>
         <select
@@ -95,22 +162,41 @@ export function NewPage({ tree, parentPath, parentTitle, onCreate, onCreated }: 
           ))}
         </select>
       </label>
-      <MarkdownEditor value={content} onChange={setContent} onUploadFile={uploadFileAsMarkdown} />
+
+      {preview !== null && (
+        <p className="wikihub-dest">
+          Will be created as <code>{preview}</code>
+          {parent === "" ? " at the wiki root." : ` under ${parentTitleOf(entries, parent)}.`}
+        </p>
+      )}
+
+      <MarkdownEditor
+        value={content}
+        onChange={setContent}
+        onUploadFile={uploadFileAsMarkdown}
+        trailingLabel={
+          <button
+            type="button"
+            className="wikihub-button wikihub-button-small"
+            onClick={() => setContent(withHeading(content, trimmed))}
+            disabled={!check.ok}
+          >
+            Insert heading
+          </button>
+        }
+      />
+
       {error !== null && (
         <p role="alert" className="wikihub-error">
           {error}
         </p>
       )}
-      <div className="wikihub-actions">
-        <button
-          type="button"
-          className="wikihub-button wikihub-button-primary"
-          onClick={handleCreate}
-          disabled={creating}
-        >
-          Create page
+      <div className="wikihub-actions wikihub-actions-split">
+        <a href={parent === "" ? "/" : pageHref(parent)}>Cancel</a>
+        <button type="submit" className="wikihub-button wikihub-button-primary" disabled={creating}>
+          {creating ? "Creating…" : "Create page"}
         </button>
       </div>
-    </div>
+    </form>
   );
 }
