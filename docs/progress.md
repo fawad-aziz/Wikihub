@@ -1059,3 +1059,36 @@ Notes / assumptions (recorded per the working agreement):
 - Environment: on this machine `pnpm install` wants to wipe node_modules
   unless invoked with `--store-dir C:\Users\fawad-aziz\AppData\Local\pnpm\store\v3`
   (the store recorded in `node_modules/.modules.yaml`).
+
+## M25: Entity extraction and link graph - DONE
+
+Built `packages/impact` (new workspace package, pure functions only):
+- `extract/`: one file per extractor - endpoints (`GET /v1/orders/{id}`),
+  error codes (`ERR_`/`HTTP_`/`WARN_`/`E`-codes), config keys (dotted or
+  ALLCAPS), identifiers (remaining inline-code spans) and headings. Each
+  entity carries page, chunk id and 1-based body line.
+- `chunk.ts`: `chunkByHeading` - ATX headings, fence-aware, front matter
+  stripped, top chunk id "", duplicate slugs suffixed -2/-3.
+- `occurrences.ts`: inline code spans + trimmed fenced lines, fence-aware.
+- `linkGraph.ts`: `buildLinkGraph(pages)` - outgoing/incoming, sorted; only
+  relative and wiki-absolute links to known pages; self/attachment/external/
+  missing dropped.
+- Priority endpoint > error > config > identifier: a code occurrence is
+  claimed by exactly one type in the combined `extractEntities`, so values
+  are never double-counted.
+
+Done-when checks (all covered by tests in `packages/impact/test/`):
+- Golden tests on three fixture pages: each extractor finds the planted
+  entities with correct page/chunk/line and ignores prose look-alikes
+  (`extract.test.ts`).
+- Deterministic: repeated runs and shuffled page order give identical
+  results (`determinism.test.ts`).
+- 1,000 generated pages extract + graph in well under 5 s.
+
+Notes / assumptions:
+- Extensionless link targets resolve to `<target>.md` when that page
+  exists (ADO wiki links are usually written without the extension).
+- Individual extractors match their own pattern only; priority-based
+  exclusion applies in `extractEntities` (verified by the golden tests).
+- New package `@wikihub/impact` added to `vitest.workspace.ts`; no new
+  runtime dependencies (reuses `@wikihub/core`).

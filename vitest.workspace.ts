@@ -5,5 +5,6 @@ export default defineWorkspace([
   "packages/storage",
   "packages/markdown",
   "packages/cli",
+  "packages/impact",
   "apps/web",
 ]);
