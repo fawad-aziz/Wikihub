@@ -1177,3 +1177,45 @@ Notes / assumptions:
 - The Azure response shape `{ data: [{ index, embedding }] }` is
   assumed from the Azure OpenAI embeddings docs; tests stub
   `globalThis.fetch`, so CI makes no network calls.
+
+## M28: Diff-aware judge - DONE
+
+Extended `packages/impact`:
+- `llm.ts`: `LlmMessage` + `LlmClient` interface (one hosted-model call).
+- `diffSummary.ts`: `diffSummary(before, after)` splits both versions by
+  heading and classifies sections (changed/added/removed) with an
+  estimated edit size; trivial flag for no-change, whitespace-only or
+  typo-sized diffs (IA-04).
+- `prompts/judge-v1.md`: versioned judge prompt (strict JSON contract,
+  verbatim-quote rule, confidence 0..1).
+- `judge.ts`: `judgeChange(change, candidates, {client, index, cache?,
+  budget?, prompt?, log?})`. Strict JSON with one retry on invalid
+  answers (then an error item), answers without a verbatim quote from
+  the candidate's chunk text are discarded, results cached by diff hash
+  + candidate content hash (IA-05), at most `budget` (default 20)
+  candidates per change, trivial diffs make zero model calls (IA-04),
+  only the changed page + one candidate's chunks are sent (IA-08).
+
+Done-when checks (`packages/impact/test/`):
+- Typo-sized diff makes zero model calls (`judge.test.ts`).
+- Invalid JSON is retried once, then recorded as an error item; a
+  retry with valid JSON recovers (`judge.test.ts`).
+- A result without a quote is discarded, not reported (`judge.test.ts`).
+- A repeat run with the same cache makes zero model calls
+  (`judge.test.ts`).
+- Section classification and trivial flags on heading-based diffs
+  (`diffSummary.test.ts`).
+
+Notes / assumptions:
+- Trivial = no added/removed sections AND (whitespace-only OR edited
+  characters <= 32, `TRIVIAL_CHAR_BUDGET`). The 32-char typo budget is
+  an assumption; tune per the pilot.
+- `candidateSha` hashes the indexed page content (title, front matter,
+  chunks, links) as the stand-in for the PRD's "candidate commit SHA";
+  a content change always changes the hash.
+- The judge prompt is read from `prompts/judge-v1.md` at runtime
+  (package-local file read, same pattern as the SQLite index; `core`
+  and `markdown` remain I/O-free).
+- The `log` hook records one entry per model call (page, attempt,
+  response) without page bodies (IA-08); wiring it to file logging
+  happens with the report surfaces in M29/M30.

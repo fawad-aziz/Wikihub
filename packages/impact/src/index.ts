@@ -20,3 +20,6 @@ export * from "./vectorSearch.js";
 export * from "./keywordSearch.js";
 export * from "./rankFusion.js";
 export * from "./candidates.js";
+export * from "./diffSummary.js";
+export * from "./llm.js";
+export * from "./judge.js";
