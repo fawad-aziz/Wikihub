@@ -117,7 +117,7 @@ async function collectItems(
 }
 
 /** Display title: last path segment decoded back to its page title. */
-function titleOf(page: string): string {
+export function titleOf(page: string): string {
   const base = page.replace(/\.md$/, "").split("/").pop() ?? page;
   try {
     return fileNameToTitle(base);
@@ -144,7 +144,7 @@ export function renderComment(prNumber: number, items: ImpactItem[], empty: bool
 }
 
 /** Creates the comment or updates our existing marked comment. */
-async function createOrUpdateComment(
+export async function createOrUpdateComment(
   client: GitClient,
   store: GitHubStore,
   prNumber: number,

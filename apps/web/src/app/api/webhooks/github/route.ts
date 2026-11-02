@@ -12,6 +12,12 @@ import { clearImpactState } from "../../../../lib/impact";
 import { GitHubStore, type WikiStore } from "@wikihub/storage";
 import { ResilientStore } from "../../../../lib/resilient";
 import { runPrImpact, type PrEvent } from "../../../../lib/prImpact";
+import {
+  codeRepoFor,
+  makeCodeStore,
+  runCodePrImpact,
+  type CodeImpactResult,
+} from "../../../../lib/codeImpact";
 
 export const runtime = "nodejs";
 
@@ -57,6 +63,24 @@ function githubStoreOf(store: WikiStore): GitHubStore | null {
   return inner instanceof GitHubStore ? inner : null;
 }
 
+/** The repository full_name carried by the event, when present (M32). */
+function repositoryFullName(event: Record<string, unknown>): string {
+  const repository = event["repository"];
+  if (typeof repository !== "object" || repository === null) return "";
+  const fullName = (repository as Record<string, unknown>)["full_name"];
+  return typeof fullName === "string" ? fullName : "";
+}
+
+/** Reads wikihub.config.json from the wiki; null when missing or invalid (M32). */
+async function wikiConfigOf(github: GitHubStore): Promise<Record<string, unknown> | null> {
+  try {
+    const { content } = await github.readFile("wikihub.config.json");
+    return JSON.parse(content) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
 /** pull_request events run the impact pipeline and post one comment (M30). */
 async function handlePullRequest(body: string, requestId: string): Promise<NextResponse> {
   let payload: unknown;
@@ -86,6 +110,30 @@ async function handlePullRequest(body: string, requestId: string): Promise<NextR
   if (github === null) {
     logEvent("webhook.ignored", { event: "pull_request", reason: "not_github_store" }, requestId);
     return NextResponse.json({ ok: true, ignored: true });
+  }
+  const codeRepo = codeRepoFor(await wikiConfigOf(github), repositoryFullName(event));
+  if (codeRepo !== null) {
+    let codeResult: CodeImpactResult;
+    try {
+      codeResult = await runCodePrImpact({
+        codeStore: makeCodeStore(codeRepo),
+        wikiStore: github,
+        pr,
+        codeRepo,
+      });
+    } catch (err) {
+      logEvent("webhook.code_pull_request", { number: pr.number, error: String(err) }, requestId);
+      return NextResponse.json(
+        { ok: false, error: "Code impact analysis failed" },
+        { status: 502 },
+      );
+    }
+    logEvent(
+      "webhook.code_pull_request",
+      { action, number: pr.number, repo: codeRepo.repo, ...codeResult },
+      requestId,
+    );
+    return NextResponse.json({ ok: true, codeImpact: codeResult });
   }
   let result;
   try {

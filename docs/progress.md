@@ -1398,3 +1398,91 @@ Notes / assumptions:
   `depends_on` and never overwrites an existing field.
 - `depends_on` entries are the canonical encoded paths returned
   by `resolveWikiTarget`, matching the tree paths.
+
+## M32: OpenAPI and code linking - DONE
+
+Impact (`packages/impact`, pure):
+- `src/openapi.ts`: `OpenApiKind = "operation" | "parameter" | "schema" |
+  "error"`; `parseOpenApi(source, fileName)` returns `{entities,
+  errors}` - `.json` via `JSON.parse`, anything else via `yaml.parse`;
+  an empty source (deleted file) yields no entities and no errors; a
+  non-object document or one without `paths` produces a single
+  `<fileName>: ...` error instead of throwing. Collects path-level and
+  operation-level parameters (including `#/components/parameters/`
+  refs), 4xx/5xx response codes as `E<code>` error entities, and
+  operation values as `METHOD /path` (the wiki endpoint entity
+  format). `diffOpenApi(before, after)` returns `{added, removed}`
+  keyed by kind + value.
+- `src/codeImpact.ts`: `matchSpecEntities(index, repo, file, spec,
+  diff)` matches removed/added entities by exact value against the
+  wiki entity index - operations against `endpoint`, error codes
+  against `error`, parameters and schemas against `identifier` - and
+  returns one `SpecImpactItem` per page (reasons joined in diff order,
+  constant confidence 0.9, `apis` = spec operations the page already
+  mentions, as a suggested front-matter hint).
+- `package.json`: adds `yaml` (OpenAPI YAML spec parsing).
+
+Web (`apps/web`):
+- `src/lib/codeImpact.ts`: `codeRepoFor(config, fullName)` resolves
+  one `codeRepos` entry of `wikihub.config.json`; `makeCodeStore`
+  builds the `GitHubStore` for a configured repo from the deployment
+  env; `renderCodeComment` renders the marked comment (marker
+  `wikihub-code-impact:pr-N`, affected pages with reasons, suggested
+  `apis` front matter, and a "Spec parse errors (reported, not
+  ignored)" section); `runCodePrImpact({codeStore, wikiStore, pr,
+  codeRepo, env?, index?})` reads the configured specs at the base /
+  head SHA (unchanged files skipped), parses and diffs them, matches
+  the changed entities against the wiki index and - per the shared
+  `impact` mode - skips, records a shadow report under
+  `code-pr-<n>`, or creates/updates the comment on the CODE PR.
+  Report only: no wiki page is ever written.
+- `src/lib/prImpact.ts`: exports `titleOf` and
+  `createOrUpdateComment` so the code-PR flow reuses the same
+  create-or-update comment logic.
+- `src/app/api/webhooks/github/route.ts`: on `pull_request` the route
+  now reads `wikihub.config.json` from the wiki store and, when the
+  event `repository.full_name` matches a configured `codeRepos`
+  entry, runs `runCodePrImpact` for that code repo (502 plus a
+  `webhook.code_pull_request` log on failure, `codeImpact` in the
+  response) instead of the wiki PR flow; unknown repos fall through
+  to the existing M30 pipeline.
+- `fixtures/openapi/`: `orders.yaml` (GET/POST `/v1/orders/{id}` ops
+  with `id`/`limit` params, 200/201/404/429 responses, `Order` and
+  `OrderList` schemas), `orders-no-limit.yaml` (same minus the
+  `limit` param) and `broken.yaml` (invalid YAML).
+
+Done-when checks (`packages/impact/test/openapi.test.ts`,
+`apps/web/test/code-impact.test.ts`):
+- Removing the `limit` parameter in a fixture OpenAPI file produces
+  one report item naming the wiki page that mentions it, with the
+  reason quoting the removed parameter and a suggested `apis`
+  front-matter line; the marked comment lands on the code PR.
+- An unparseable spec at the PR head is reported in the comment
+  ("Spec parse errors") and in the result, never silently dropped;
+  the parseable base side still counts its entities as removed.
+- A PR that leaves every configured spec unchanged is skipped with
+  `no_spec_changes`.
+- The webhook routes a matching `repository.full_name` to the
+  code-PR flow (`codeImpact` in the response, one comment on the
+  code PR, none on the wiki PR) and an unknown repo to the normal
+  wiki PR flow.
+- `codeRepoFor` matches configured full names and returns null for
+  a missing config, a missing key or an unknown name.
+
+Notes / assumptions:
+- Entity value formats mirror the wiki extractors so exact-value
+  matching works: operations carry the endpoint value
+  (`GET /v1/orders/{id}`), parameters and schemas are plain
+  identifiers, 4xx/5xx response codes become `E<code>` error
+  entities.
+- An empty spec source means the file was deleted in the PR: every
+  base entity is reported as removed (not an error).
+- Matching is exact value through `queryEntities` with a constant
+  confidence of 0.9; a wiki page "mentions" a spec parameter only
+  when it carries the backticked identifier.
+- The `codeRepos` config key is an array of `{repo, specPaths}`
+  entries; `repo` is the GitHub full name.
+- The suggested `apis` front matter is report-only; writes still go
+  through the M31 PR flow.
+- One new dependency: `yaml` in `@wikihub/impact` for OpenAPI YAML
+  spec parsing (M32).

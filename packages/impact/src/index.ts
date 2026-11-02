@@ -23,3 +23,5 @@ export * from "./candidates.js";
 export * from "./diffSummary.js";
 export * from "./llm.js";
 export * from "./judge.js";
+export * from "./openapi.js";
+export * from "./codeImpact.js";

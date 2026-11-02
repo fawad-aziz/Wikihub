@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@wikihub/core": "workspace:*",
-    "@wikihub/storage": "workspace:*"
+    "@wikihub/storage": "workspace:*",
+    "yaml": "^2.5.0"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
