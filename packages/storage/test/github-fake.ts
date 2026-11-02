@@ -52,6 +52,14 @@ export class FakeGitHubClient implements GitClient {
   failNext: Error | null = null;
   /** pulls.create calls, in order. */
   readonly pullsCreated: Array<{ title: string; head: string; base: string }> = [];
+  /** Issue/PR comments, in creation order (M30). */
+  readonly comments: Array<{ id: number; number: number; body: string }> = [];
+  /** Changed files per pull request number, seeded by openPr (M30). */
+  readonly prFiles = new Map<number, string[]>();
+  /** Marks pull request `number` as touching `files`. */
+  openPr(number: number, files: string[]): void {
+    this.prFiles.set(number, files);
+  }
 
   private sha(label: string): string {
     this.counter += 1;
@@ -302,6 +310,63 @@ export class FakeGitHubClient implements GitClient {
       this.pullsCreated.push({ title: params.title, head: params.head, base: params.base });
       const number = this.pullsCreated.length;
       return { data: { number, html_url: `https://github.com/octo/wiki/pull/${number}` } };
+    },
+    listFiles: async (params: {
+      owner: string;
+      repo: string;
+      number: number;
+      per_page?: number;
+    }) => {
+      this.check();
+      const files = this.prFiles.get(params.number) ?? [];
+      return {
+        data: files.map((filename) => ({ filename, status: "modified" })),
+      };
+    },
+  };
+
+  issues = {
+    createComment: async (params: {
+      owner: string;
+      repo: string;
+      issue_number: number;
+      body: string;
+    }) => {
+      this.check();
+      const id = this.comments.length + 1;
+      this.comments.push({ id, number: params.issue_number, body: params.body });
+      return {
+        data: {
+          id,
+          html_url: `https://github.com/octo/wiki/issues/${params.issue_number}#issuecomment-${id}`,
+        },
+      };
+    },
+    listComments: async (params: {
+      owner: string;
+      repo: string;
+      issue_number: number;
+      per_page?: number;
+    }) => {
+      this.check();
+      return {
+        data: this.comments
+          .filter((comment) => comment.number === params.issue_number)
+          .map((comment) => ({ id: comment.id, body: comment.body })),
+      };
+    },
+    updateComment: async (params: {
+      owner: string;
+      repo: string;
+      issue_number: number;
+      comment_id: number;
+      body: string;
+    }) => {
+      this.check();
+      const comment = this.comments.find((c) => c.id === params.comment_id);
+      if (comment === undefined) throw apiError(404, "Comment not found");
+      comment.body = params.body;
+      return { data: { id: comment.id } };
     },
   };
 }

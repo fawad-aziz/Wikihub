@@ -139,4 +139,66 @@ describe("POST /api/webhooks/github", () => {
     expect(hits.length).toBeGreaterThan(0);
     expect(hits[0]!.path).toBe("News");
   });
+
+  it("runs the impact pipeline on a pull_request that changes wiki pages", async () => {
+    const ORDERS_API = "# Orders API\n\n## Endpoint\n\n`GET /v1/orders/{id}` returns one order.\n";
+    const BILLING_HEAD =
+      "# Billing\n\nInvoices are reconciled nightly.\n\n## Reconciliation\n\nNightly reconciliation calls `GET /v1/orders/{id}` for every open order.\n";
+    const made = makeFakeStore({
+      "Orders-API.md": ORDERS_API,
+      "Billing.md": "# Billing\n\nInvoices are reconciled nightly.\n",
+      "Home.md": "# Home\n",
+    });
+    const gh = new GitHubStore({ owner: "octo", repo: "wiki", client: made.fake });
+    vi.mocked(getStore).mockResolvedValue(new ResilientStore(gh));
+    const baseSha = await gh.head();
+    const tree = await made.fake.git.createTree({
+      owner: "octo",
+      repo: "wiki",
+      tree: [
+        { path: "Orders-API.md", mode: "100644", type: "blob", sha: made.fake.putBlob(ORDERS_API) },
+        { path: "Billing.md", mode: "100644", type: "blob", sha: made.fake.putBlob(BILLING_HEAD) },
+        { path: "Home.md", mode: "100644", type: "blob", sha: made.fake.putBlob("# Home\n") },
+      ],
+    });
+    const head = await made.fake.git.createCommit({
+      owner: "octo",
+      repo: "wiki",
+      message: "PR head",
+      tree: tree.data.sha,
+      parents: [baseSha],
+      author: { name: "PR Author", email: "pr@example.com" },
+    });
+    made.fake.openPr(3, ["Billing.md", "docs/notes.txt"]);
+    const body = JSON.stringify({
+      action: "opened",
+      number: 3,
+      pull_request: {
+        number: 3,
+        draft: false,
+        base: { sha: baseSha },
+        head: { sha: head.data.sha },
+      },
+    });
+    const res = await POST(push(body, { signature: signature(body), event: "pull_request" }));
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { ok: boolean; impact: { status: string } };
+    expect(json.ok).toBe(true);
+    expect(json.impact.status).toBe("commented");
+    expect(made.fake.comments).toHaveLength(1);
+    expect(made.fake.comments[0]!.body).toContain("wikihub-impact:pr-3");
+  });
+
+  it("ignores pull_request events when the store is not GitHub-backed", async () => {
+    const { store } = makeFakeStore({ "Home.md": "# Home" });
+    vi.mocked(getStore).mockResolvedValue(store);
+    const body = JSON.stringify({
+      action: "opened",
+      number: 1,
+      pull_request: { number: 1, draft: false, base: { sha: "b" }, head: { sha: "h" } },
+    });
+    const res = await POST(push(body, { signature: signature(body), event: "pull_request" }));
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toMatchObject({ ok: true, ignored: true });
+  });
 });

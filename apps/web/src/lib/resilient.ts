@@ -33,6 +33,11 @@ export class ResilientStore implements WikiStore {
     this.capabilities = inner.capabilities;
   }
 
+  /** The wrapped store (M30: the webhook needs the GitHubStore for PRs). */
+  get innerStore(): WikiStore {
+    return this.inner;
+  }
+
   /** True while GitHub is unreachable and the store serves cached reads. */
   get isReadOnly(): boolean {
     return this.status === "degraded";

@@ -98,6 +98,36 @@ export interface GitClient {
     }): Promise<{
       data: { number: number; html_url: string };
     }>;
+    /** GET /repos/{owner}/{repo}/pulls/{number}/files: the files a
+     *  pull request changed (M30). */
+    listFiles(params: {
+      owner: string;
+      repo: string;
+      number: number;
+      per_page?: number;
+    }): Promise<{ data: Array<{ filename: string; status: string }> }>;
+  };
+  /** Issue / pull request comments (M30: the impact comment). */
+  issues: {
+    createComment(params: {
+      owner: string;
+      repo: string;
+      issue_number: number;
+      body: string;
+    }): Promise<{ data: { id: number; html_url: string } }>;
+    listComments(params: {
+      owner: string;
+      repo: string;
+      issue_number: number;
+      per_page?: number;
+    }): Promise<{ data: Array<{ id: number; body: string }> }>;
+    updateComment(params: {
+      owner: string;
+      repo: string;
+      issue_number: number;
+      comment_id: number;
+      body: string;
+    }): Promise<{ data: { id: number } }>;
   };
 }
 

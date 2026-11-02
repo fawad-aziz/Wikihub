@@ -60,7 +60,9 @@ export class GitHubStore implements WikiStore {
     this.binaryCache.clear();
   }
 
-  private async client(): Promise<GitClient> {
+  /** The (lazily built) API client. Public so webhook code can call the
+   *  GitHub comment / pull-request-file endpoints directly (M30). */
+  async client(): Promise<GitClient> {
     if (this.clientInstance) return this.clientInstance;
     const token = this.env.WIKIHUB_GITHUB_TOKEN ?? this.env.GITHUB_TOKEN;
     if (token === undefined || token === "") {
@@ -98,12 +100,62 @@ export class GitHubStore implements WikiStore {
           },
         })),
       }));
-    this.clientInstance = {
+    // Real Octokit types are optional/nullable; normalize at this boundary
+    // like listCommits so the GitClient contract stays total (M30).
+    const listPrFiles = (params: {
+      owner: string;
+      repo: string;
+      number: number;
+      per_page?: number;
+    }): Promise<{ data: { filename: string; status: string }[] }> =>
+      octokit.pulls
+        .listFiles({
+          owner: params.owner,
+          repo: params.repo,
+          pull_number: params.number,
+          per_page: params.per_page ?? 100,
+        })
+        .then((res) => ({
+          data: res.data.map((file) => ({ filename: file.filename, status: file.status })),
+        }));
+    const createPrComment = (params: {
+      owner: string;
+      repo: string;
+      issue_number: number;
+      body: string;
+    }): Promise<{ data: { id: number; html_url: string } }> =>
+      octokit.issues.createComment(params).then((res) => ({
+        data: { id: res.data.id, html_url: res.data.html_url },
+      }));
+    const listPrComments = (params: {
+      owner: string;
+      repo: string;
+      issue_number: number;
+      per_page?: number;
+    }): Promise<{ data: { id: number; body: string }[] }> =>
+      octokit.issues.listComments({ ...params, per_page: params.per_page ?? 100 }).then((res) => ({
+        data: res.data.map((comment) => ({ id: comment.id, body: comment.body ?? "" })),
+      }));
+    const updatePrComment = (params: {
+      owner: string;
+      repo: string;
+      comment_id: number;
+      body: string;
+    }): Promise<{ data: { id: number } }> =>
+      octokit.issues.updateComment(params).then((res) => ({ data: { id: res.data.id } }));
+    const client: GitClient = {
       repos: { ...octokit.repos, listCommits },
       git: octokit.git,
-      pulls: octokit.pulls,
+      pulls: { ...octokit.pulls, listFiles: listPrFiles },
+      issues: {
+        ...octokit.issues,
+        createComment: createPrComment,
+        listComments: listPrComments,
+        updateComment: updatePrComment,
+      },
     };
-    return this.clientInstance;
+    this.clientInstance = client;
+    return client;
   }
 
   private async api<T>(fn: (client: GitClient) => Promise<T>): Promise<T> {

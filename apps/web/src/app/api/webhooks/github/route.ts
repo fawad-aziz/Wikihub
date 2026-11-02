@@ -8,6 +8,10 @@ import { getStore } from "../../../../lib/store";
 import { logEvent, newRequestId } from "../../../../lib/log";
 import { clearSearchIndex } from "../../../../lib/search";
 import { clearSnapshot } from "../../../../lib/snapshot";
+import { clearImpactState } from "../../../../lib/impact";
+import { GitHubStore, type WikiStore } from "@wikihub/storage";
+import { ResilientStore } from "../../../../lib/resilient";
+import { runPrImpact, type PrEvent } from "../../../../lib/prImpact";
 
 export const runtime = "nodejs";
 
@@ -33,6 +37,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
   const event = req.headers.get("x-github-event") ?? "";
+  if (event === "pull_request") return handlePullRequest(body, requestId);
   if (event !== "push") {
     logEvent("webhook.ignored", { event }, requestId);
     return NextResponse.json({ ok: true, ignored: event !== "ping" });
@@ -41,6 +46,54 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   store.clearCaches?.();
   clearSearchIndex();
   clearSnapshot();
+  clearImpactState();
   logEvent("webhook.push", { delivery: req.headers.get("x-github-delivery") }, requestId);
   return NextResponse.json({ ok: true });
+}
+
+/** Unwraps to the GitHubStore when the deployment is GitHub-backed (M30). */
+function githubStoreOf(store: WikiStore): GitHubStore | null {
+  const inner = store instanceof ResilientStore ? store.innerStore : store;
+  return inner instanceof GitHubStore ? inner : null;
+}
+
+/** pull_request events run the impact pipeline and post one comment (M30). */
+async function handlePullRequest(body: string, requestId: string): Promise<NextResponse> {
+  let payload: unknown;
+  try {
+    payload = JSON.parse(body);
+  } catch {
+    logEvent("webhook.pull_request", { error: "bad_json" }, requestId);
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+  const event = (payload ?? {}) as Record<string, unknown>;
+  const action = typeof event["action"] === "string" ? event["action"] : "";
+  if (!["opened", "synchronize", "reopened"].includes(action)) {
+    logEvent("webhook.ignored", { event: "pull_request", action }, requestId);
+    return NextResponse.json({ ok: true, ignored: true });
+  }
+  const info = (event["pull_request"] ?? {}) as Record<string, unknown>;
+  const base = (info["base"] ?? {}) as Record<string, unknown>;
+  const head = (info["head"] ?? {}) as Record<string, unknown>;
+  const pr: PrEvent = {
+    number: Number(info["number"] ?? 0),
+    draft: info["draft"] === true,
+    baseSha: String(base["sha"] ?? ""),
+    headSha: String(head["sha"] ?? ""),
+  };
+  const store = await getStore();
+  const github = githubStoreOf(store);
+  if (github === null) {
+    logEvent("webhook.ignored", { event: "pull_request", reason: "not_github_store" }, requestId);
+    return NextResponse.json({ ok: true, ignored: true });
+  }
+  let result;
+  try {
+    result = await runPrImpact({ store: github, pr });
+  } catch (err) {
+    logEvent("webhook.pull_request", { number: pr.number, error: String(err) }, requestId);
+    return NextResponse.json({ ok: false, error: "Impact analysis failed" }, { status: 502 });
+  }
+  logEvent("webhook.pull_request", { action, number: pr.number, ...result }, requestId);
+  return NextResponse.json({ ok: true, impact: result });
 }

@@ -1274,3 +1274,54 @@ Notes / assumptions:
 - One wiki = one store, so the index repo key is the constant
   `"wiki"`; the webhook route's push handling that clears the impact
   state ships in M30 with the same file.
+
+## M30: Pull request comment - DONE
+
+Storage (`packages/storage`):
+- `gitclient.ts`: `pulls.listFiles({owner, repo, number, per_page?})`
+  (GET /pulls/{number}/files) and `issues.createComment`,
+  `issues.listComments`, `issues.updateComment` (the GitHub PR
+  comment endpoints; a PR comment is an issue comment).
+- `github.ts`: the lazy Octokit client now exposes `issues` and the
+  pull-files endpoint, normalized at the boundary like `listCommits`
+  (Octokit types are optional/nullable; the `GitClient` contract
+  stays total). `client()` is public so webhook code can call the
+  endpoints directly.
+
+Web (`apps/web`):
+- `src/lib/prImpact.ts`: `commentMarker(number)` is the hidden
+  identifier; `isWikiPageFile` (`.md`, not hidden, not under
+  `.attachments/`); `prConfig(config)` reads the `impactPr` key
+  (`{skipDrafts, commentWhenEmpty: "line" | "none"}`); `renderComment`
+  groups items by confidence with reason + quote; `runPrImpact({store,
+  pr: {number, draft, baseSha, headSha}, env?, index?})` reads each
+  changed page at base and head SHA, skips unchanged and trivial
+  diffs, runs the shared candidate + judge pipeline and creates or
+  updates the single marked comment. Modes: off skips, shadow records
+  the report via `recordReport` and comments nothing, on comments
+  (IA-07).
+- `src/app/api/webhooks/github/route.ts`: a signed `pull_request`
+  event (opened / synchronize / reopened) runs the pipeline when the
+  store is GitHub-backed (`ResilientStore.innerStore`); other events
+  and non-GitHub stores are ignored. The same file also carries the
+  M29 push handling that clears the impact state.
+- `src/lib/resilient.ts`: `innerStore` accessor for the webhook route.
+
+Done-when checks (`apps/web/test/pr-impact.test.ts`, `webhook.test.ts`):
+- First run creates exactly one comment; a second run with the same
+  PR number updates it instead of creating another.
+- A PR whose changes affect no pages leaves the configured short
+  "no impact found" line (`commentWhenEmpty: "line"`) or no comment
+  (`"none"`).
+- Draft PRs are skipped when `skipDrafts` is set; PRs without wiki
+  pages are skipped; bad JSON is a 400; pipeline errors are a 502.
+
+Notes / assumptions:
+- `baseSha` and `headSha` come from the webhook payload; the head tree
+  is read through the same `readFileAt` contract the editor uses.
+- One wiki = one store, so the index repo key is the constant
+  `"wiki"`.
+- The config key is `impactPr` to avoid clashing with M29's `impact`
+  string key.
+- `FakeGitHubClient` (tests) records comments and PR files in memory;
+  no network in CI.
