@@ -29,7 +29,7 @@ and link rules.
 
 ## Getting started
 
-Requires Node >= 20 and pnpm 9.
+Requires Node 22 (see .nvmrc) and pnpm 9 (pinned in the root package.json).
 
 ```sh
 pnpm install
