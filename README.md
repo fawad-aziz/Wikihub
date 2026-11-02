@@ -40,6 +40,15 @@ pnpm web      # web app on http://localhost:3000
 With no explicit store configuration, development mode seeds a scratch local
 repo from `fixtures/sample-wiki`, so `pnpm web` works out of the box.
 
+To sign in locally, set a development-only bypass role (refused in
+production). The role must exist in the wiki's `wikihub.config.json`
+`roles` table (`reader`, `contributor` or `admin` in the seeded sample):
+
+```sh
+$env:WIKIHUB_DEV_ROLE = "contributor"   # PowerShell; bash: export WIKIHUB_DEV_ROLE=contributor
+pnpm web
+```
+
 To point the app (or the CLI) at a real wiki, set the same env vars both use:
 
 | Variable                                                                         | Meaning                                                                               |
@@ -48,6 +57,9 @@ To point the app (or the CLI) at a real wiki, set the same env vars both use:
 | `WIKIHUB_LOCAL_REPOS`                                                            | JSON map of wiki name to local directory                                              |
 | `WIKIHUB_GITHUB_REPOS`                                                           | JSON map of wiki name to `owner/repo` (GitHub mode)                                   |
 | `WIKIHUB_WIKI`                                                                   | Which wiki to select when several are configured                                      |
+| `WIKIHUB_DEV_ROLE`                                                               | Development-only sign-in bypass; must exist in the wiki config `roles` table          |
+| `WIKIHUB_SESSION_SECRET`                                                         | Secret for signing session and state tokens (dev fallback outside production)         |
+| `WIKIHUB_ENTRA_TENANT_ID`, `WIKIHUB_ENTRA_CLIENT_ID`                             | Entra ID application used for real sign-in                                            |
 | `WIKIHUB_WEBHOOK_SECRET`                                                         | Shared secret for GitHub webhook updates (web)                                        |
 | `WIKIHUB_IMPACT_DATA`                                                            | Data dir for shadow impact reports and feedback (web + CLI)                           |
 | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_EMBED_DEPLOYMENT` | Optional hosted judge and embeddings for impact analysis (local heuristics otherwise) |
