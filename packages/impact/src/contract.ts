@@ -73,6 +73,19 @@ export function runIndexContract(createIndex: () => ImpactIndex): void {
       index.close();
     });
 
+    it("getPage returns the stored row, or null when absent", () => {
+      const index = createIndex();
+      seed(index);
+      const page = index.getPage(REPO_A, "Orders.md");
+      expect(page).not.toBeNull();
+      expect(page!.title).toBe("Orders");
+      expect(page!.frontmatter).toEqual({ title: "Orders", apis: "/v1/orders" });
+      expect(page!.rawLinks).toEqual(["Guide.md"]);
+      expect(page!.chunks.map((c) => c.id)).toEqual(["orders"]);
+      expect(index.getPage(REPO_A, "Missing.md")).toBeNull();
+      index.close();
+    });
+
     it("reports outgoing and incoming links", () => {
       const index = createIndex();
       seed(index);

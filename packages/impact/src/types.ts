@@ -68,6 +68,8 @@ export interface ImpactIndex {
   removePage(repo: string, path: string): void;
   /** Paths currently indexed for a repo (sorted). */
   listPages(repo: string): string[];
+  /** Full row for one page, or null when not indexed. */
+  getPage(repo: string, path: string): IndexPage | null;
   /** Entities of one repo, optionally filtered by type and/or value. */
   queryEntities(repo: string, query?: EntityQuery): Entity[];
   /** Resolved outgoing/incoming links of one page. */

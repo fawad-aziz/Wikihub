@@ -1131,3 +1131,49 @@ Notes / assumptions:
   (type-only use of `WikiStore`).
 - SQLite disk access lives in the impact index by PRD design; `core` and
   `markdown` remain I/O-free.
+
+## M27: Embeddings and hybrid candidate retrieval - DONE
+
+Extended `packages/impact`:
+- `embedding.ts`: `Embedder` interface, `EmbeddingCache` +
+  `createMemoryEmbeddingCache`, `hashText` (SHA-256),
+  `cosineSimilarity`.
+- `azureEmbedder.ts`: `AzureOpenAiEmbedder` on global fetch, POST to
+  `openai/deployments/{deployment}/embeddings`, fixed-size batches
+  (default 16), one request per batch, results ordered by the
+  response `index`. No new dependency.
+- `vectorSearch.ts`: `chunkKey` (hash of page + heading + text),
+  `embedPageChunks` (serves cache hits, batches misses in one call),
+  `vectorHits` (best-chunk cosine vs query, drops exact zeros, ties
+  by path).
+- `keywordSearch.ts`: case-insensitive substring over title + chunk
+  text, ranked by number of distinct terms found.
+- `rankFusion.ts`: `rrfFuse` (k=60).
+- `candidates.ts`: `Change`, `Candidate`, `findCandidates(change,
+  {index, embedder, embeddingCache?, limit?})`. Signals: entity (1.0),
+  front-matter (0.8), graph-1-hop (0.6), graph-2-hop (0.4), search
+  (RRF of vector + keyword). The changed page is never a candidate;
+  each candidate lists the signals that found it.
+- `types.ts` / `sqliteIndex.ts`: `getPage(repo, path)` added to
+  `ImpactIndex` (used by the search passes; also needed by M28/M29).
+
+Done-when checks (`packages/impact/test/`):
+- Planted affected pages rank first with their signals listed and
+  unrelated pages are absent on a small hand-built fixture
+  (`findCandidates.test.ts`); the result is deterministic with the
+  fake embedder.
+- Embedding calls are batched: 40 texts at batch size 16 make exactly
+  3 requests (`azureEmbedder.test.ts`); chunk vectors are cached by
+  chunk hash - a second pass makes 0 calls and a changed chunk
+  re-embeds only that chunk (`embedding.test.ts`).
+
+Notes / assumptions:
+- The vector query is the page body with the front matter block
+  stripped; metadata is matched by the entity / front-matter signals,
+  so raw `title:`/`apis:` keys do not pollute the embedding.
+- `FakeEmbedder` (tests only) is a word-hash bag-of-words
+  approximation at 65536 dims; it is deterministic, so the fixture
+  expectations are stable.
+- The Azure response shape `{ data: [{ index, embedding }] }` is
+  assumed from the Azure OpenAI embeddings docs; tests stub
+  `globalThis.fetch`, so CI makes no network calls.

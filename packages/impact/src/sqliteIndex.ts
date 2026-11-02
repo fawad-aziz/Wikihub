@@ -99,6 +99,33 @@ export class SqliteIndex implements ImpactIndex {
     return rows.map((row) => (row as { path: string }).path);
   }
 
+  getPage(repo: string, path: string): IndexPage | null {
+    const row = this.db
+      .prepare(
+        "SELECT path, title, frontmatter, entities, raw_links, chunks FROM pages WHERE repo = ? AND path = ?",
+      )
+      .get(repo, path) as
+      | {
+          path: string;
+          title: string;
+          frontmatter: string;
+          entities: string;
+          raw_links: string;
+          chunks: string;
+        }
+      | undefined;
+    if (row === undefined) return null;
+    return {
+      repo,
+      path: row.path,
+      title: row.title,
+      frontmatter: JSON.parse(row.frontmatter) as Record<string, unknown> | null,
+      entities: JSON.parse(row.entities) as Entity[],
+      rawLinks: JSON.parse(row.raw_links) as string[],
+      chunks: JSON.parse(row.chunks) as import("./types.js").Chunk[],
+    };
+  }
+
   queryEntities(repo: string, query: EntityQuery = {}): Entity[] {
     const clauses = ["repo = ?"];
     const params: Array<string | number> = [repo];
