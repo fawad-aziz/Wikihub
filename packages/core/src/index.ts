@@ -7,4 +7,5 @@ export * from "./tree.js";
 export * from "./paths.js";
 export * from "./links.js";
 export * from "./lint.js";
+export * from "./frontmatter.js";
 export * from "./search.js";

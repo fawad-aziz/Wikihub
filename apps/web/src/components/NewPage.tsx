@@ -6,6 +6,17 @@ import type { ActionResult } from "../lib/actions";
 import { pageHref } from "../lib/page";
 import { uploadFileAsMarkdown } from "../lib/upload";
 import { MarkdownEditor } from "./MarkdownEditor";
+import apiChangeTemplate from "@wikihub/core/templates/api-change.md?raw";
+import bugTemplate from "@wikihub/core/templates/bug.md?raw";
+import featureTemplate from "@wikihub/core/templates/feature.md?raw";
+import supportabilityTemplate from "@wikihub/core/templates/supportability.md?raw";
+/** The four IA-01 page templates, offered but never forced (M24). */
+const TEMPLATES = [
+  { id: "feature", label: "Feature", content: featureTemplate },
+  { id: "supportability", label: "Supportability", content: supportabilityTemplate },
+  { id: "bug", label: "Bug report", content: bugTemplate },
+  { id: "api-change", label: "API change", content: apiChangeTemplate },
+];
 
 interface NewPageArgs {
   parent: string;
@@ -84,6 +95,7 @@ export function NewPage({ tree, parentPath, parentTitle, onCreate, onCreated }: 
   const [title, setTitle] = useState("");
   const [parent, setParent] = useState(parentPath);
   const [content, setContent] = useState("");
+  const [template, setTemplate] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const entries = useMemo(() => flatten(tree, 1), [tree]);
@@ -111,6 +123,12 @@ export function NewPage({ tree, parentPath, parentTitle, onCreate, onCreated }: 
       return;
     }
     setError(result.reason);
+  }
+
+  function selectTemplate(id: string) {
+    setTemplate(id);
+    const chosen = TEMPLATES.find((t) => t.id === id);
+    if (chosen !== undefined) setContent(chosen.content);
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -158,6 +176,22 @@ export function NewPage({ tree, parentPath, parentTitle, onCreate, onCreated }: 
             <option key={node.path} value={node.path}>
               {"\u00A0\u00A0".repeat(depth - 1)}
               {node.title}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="wikihub-field">
+        <span>Template</span>
+        <select
+          aria-label="Template"
+          value={template}
+          onChange={(event) => selectTemplate(event.target.value)}
+        >
+          <option value="">Blank</option>
+          {TEMPLATES.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.label}
             </option>
           ))}
         </select>

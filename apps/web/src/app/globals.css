@@ -726,3 +726,24 @@ a:hover {
 .wikihub-toolbar button[data-tool="Quote"] {
   font-style: italic;
 }
+
+.wikihub-metadata {
+  border: 1px solid var(--wikihub-border);
+  border-radius: 6px;
+  margin: 0.75rem 0;
+}
+
+.wikihub-metadata summary {
+  cursor: pointer;
+  padding: 0.4rem 0.75rem;
+  color: var(--wikihub-muted);
+  font-size: 0.9rem;
+  user-select: none;
+}
+
+.wikihub-metadata-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 1rem;
+  padding: 0.25rem 0.75rem 0.75rem;
+}

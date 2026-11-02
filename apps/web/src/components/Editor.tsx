@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { renderMarkdown } from "@wikihub/markdown";
+import { extractFrontMatter, parseFrontMatter, replaceFrontMatter } from "@wikihub/core";
 import type { ActionResult, SaveArgs } from "../lib/actions";
 import { pageHref } from "../lib/page";
 import { uploadFileAsMarkdown } from "../lib/upload";
@@ -20,6 +21,15 @@ interface EditorProps {
   onSave: (args: SaveArgs) => Promise<ActionResult>;
   onSaved?: (path: string) => void;
 }
+
+/** The IA-01 metadata fields shown in the collapsible form (M24). */
+const META_FIELDS = [
+  { key: "component", label: "Component" },
+  { key: "apis", label: "APIs" },
+  { key: "depends_on", label: "Depends on" },
+  { key: "version", label: "Version" },
+  { key: "owner", label: "Owner" },
+];
 
 interface ConflictState {
   currentSha: string;
@@ -46,6 +56,26 @@ export function Editor({ path, title, initialContent, sha, onSave, onSaved }: Ed
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState<ConflictState | null>(null);
+
+  const metaValues = useMemo(() => {
+    const { raw } = extractFrontMatter(content);
+    const fm = (raw !== null ? parseFrontMatter(raw) : null) ?? {};
+    const out: Record<string, string> = {};
+    for (const { key } of META_FIELDS) {
+      const value = fm[key];
+      out[key] = typeof value === "string" ? value : Array.isArray(value) ? value.join(", ") : "";
+    }
+    return out;
+  }, [content]);
+
+  /** Rewrites only the front matter block; the body stays byte-identical. */
+  function setMetaField(key: string, value: string) {
+    const { raw } = extractFrontMatter(content);
+    const fm = (raw !== null ? parseFrontMatter(raw) : null) ?? {};
+    if (value === "") delete fm[key];
+    else fm[key] = value;
+    setContent(replaceFrontMatter(content, Object.keys(fm).length === 0 ? null : fm));
+  }
 
   async function handleSave(baseSha?: string) {
     setSaving(true);
@@ -76,6 +106,20 @@ export function Editor({ path, title, initialContent, sha, onSave, onSaved }: Ed
   return (
     <div className="wikihub-editor">
       <h1>Edit {title}</h1>
+      <details className="wikihub-metadata" open>
+        <summary>Page metadata</summary>
+        <div className="wikihub-metadata-grid">
+          {META_FIELDS.map(({ key, label }) => (
+            <label className="wikihub-field" key={key}>
+              <span>{label}</span>
+              <input
+                value={metaValues[key] ?? ""}
+                onChange={(event) => setMetaField(key, event.target.value)}
+              />
+            </label>
+          ))}
+        </div>
+      </details>
       <MarkdownEditor value={content} onChange={setContent} onUploadFile={uploadFileAsMarkdown} />
       {conflict !== null && (
         <section className="wikihub-conflict" aria-label="Save conflict">

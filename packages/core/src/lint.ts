@@ -1,6 +1,8 @@
 import { fileNameToTitle, titleToFileName, validateTitle } from "./codec.js";
 import { extractLinks, resolveWikiTarget } from "./links.js";
 import { resolveRefPath } from "./tree.js";
+import { extractFrontMatter, validateFrontMatter } from "./frontmatter.js";
+import * as yaml from "yaml";
 
 export type LintSeverity = "error" | "warning";
 
@@ -11,7 +13,8 @@ export type LintRule =
   | "orphan-page"
   | "broken-link"
   | "missing-attachment"
-  | "orphan-attachment";
+  | "orphan-attachment"
+  | "bad-front-matter";
 
 export interface LintIssue {
   rule: LintRule;
@@ -155,6 +158,26 @@ export function lintWiki(input: LintInput): LintReport {
     }
   }
 
+  // Rule: bad-front-matter (warning). Unknown or malformed front matter fields (M24).
+  for (const p of sorted) {
+    const { raw } = extractFrontMatter(pages[p]!);
+    if (raw === null) continue;
+    let doc: unknown;
+    try {
+      doc = yaml.parse(raw);
+    } catch {
+      add("bad-front-matter", "warning", p, "Front matter is not valid YAML");
+      continue;
+    }
+    if (doc === null) continue;
+    if (typeof doc !== "object" || Array.isArray(doc)) {
+      add("bad-front-matter", "warning", p, "Front matter must be a key/value mapping");
+      continue;
+    }
+    for (const issue of validateFrontMatter(doc as Record<string, unknown>)) {
+      add("bad-front-matter", "warning", p, issue.message, issue.field);
+    }
+  }
   // Rules 4 and 5: broken-link and missing-attachment (errors).
   const referencedAttachments = new Set<string>();
   for (const p of sorted) {

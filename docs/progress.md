@@ -1020,3 +1020,42 @@ Notes (recorded per the working agreement):
   helper spawns tsx, whose `os.userInfo()` fails in the sandbox
   (`uv_os_get_passwd ENOMEM`).
 - No new dependencies.
+
+## M24: Front matter schema and page templates - DONE
+
+Built: `packages/core/src/frontmatter.ts` (pure): `extractFrontMatter` /
+`parseFrontMatter` / `serializeFrontMatter` / `replaceFrontMatter` (body always
+byte-identical) and `validateFrontMatter` against the IA-01 schema. Four page
+templates as Markdown files in `packages/core/templates/` (feature,
+supportability, bug, api-change), exported via the package `exports` map and
+imported in the web app with `?raw`. New lint rule `bad-front-matter`
+(warning only, never error): unknown fields, malformed field types, invalid
+YAML, and non-mapping blocks. Web: template picker on the New Page screen
+(Blank + the four templates; selecting Blank never wipes content) and a
+collapsible Page metadata form in the editor (component, apis, depends_on,
+version, owner) that rewrites only the front matter block.
+
+Done-when checks (all covered by tests):
+- Saving through the metadata form leaves the body byte-identical
+  (`apps/web/test/editor-metadata.test.tsx`).
+- A page with no front matter still saves and renders unchanged.
+- `lint` reports a malformed `depends_on` as a warning
+  (`packages/core/test/lint-frontmatter.test.ts`).
+
+Notes / assumptions (recorded per the working agreement):
+- New dependency: `yaml` in `packages/core` (front matter validation needs
+  YAML parsing; same major as `packages/markdown` already uses).
+- The schema covers the five IA-01 fields plus `title` (every ADO wiki page
+  carries one; both fixture pages already use it) and `template` (records
+  which template created the page; keeps lint silent on templated pages).
+- Empty (`null`) YAML values count as absent; the metadata form writes string
+  values only (arrays are displayed comma-joined), so form round-trips are
+  stable while typing.
+- `PRD.md` (root, the updated PRD with Phase F) was added to
+  `.prettierignore` like the existing PDF; it is intentionally left untracked.
+- Removed untracked scratch files left by an earlier session
+  (`_shot.cjs`, `apps/web/_shot.cjs`, `_shot_out.txt`, `_ui_shot_*.png`) that
+  broke the root ESLint step.
+- Environment: on this machine `pnpm install` wants to wipe node_modules
+  unless invoked with `--store-dir C:\Users\fawad-aziz\AppData\Local\pnpm\store\v3`
+  (the store recorded in `node_modules/.modules.yaml`).
