@@ -1325,3 +1325,76 @@ Notes / assumptions:
   string key.
 - `FakeGitHubClient` (tests) records comments and PR files in memory;
   no network in CI.
+
+## M31: Evaluation harness, feedback and backfill - DONE
+
+CLI (`packages/cli`):
+- `src/ops/impactEval.ts`: `GoldenChange {path, before, after,
+  expected}` (refs resolved through `resolveRefInMeta`);
+  `loadGoldenFile(file)` validates the JSON and the shape,
+  throwing `UsageError` on anything else; `evalGoldenSet(store,
+  changes, {index?, providers?, repo?, env?})` builds an in-memory
+  SQLite index, replays every change through the shared candidate +
+  judge pipeline (trivial diffs skip the judge) and scores micro
+  precision = hits/predicted (1 when nothing was predicted) and
+  recall = hits/expected (1 when nothing was expected);
+  `feedbackReport(dataDir)` joins `feedback.jsonl` clicks with the
+  signals recorded in `reports.jsonl` (refs matched after
+  stripping the trailing `.md`) and returns per-signal totals and
+  rates plus unmatched click counts.
+- `src/ops/suggestMetadata.ts`: `suggestFrontMatter(pagePath,
+  source, knownPages)` is backfill-only - `title` from the first
+  H1 when it differs from the decoded filename and no `title`
+  field exists yet; `apis` as sorted unique endpoint entities;
+  `depends_on` as the canonical encoded targets of relative and
+  wiki-absolute links, filtered to known pages, self excluded.
+  Existing fields are never overwritten and it returns null when
+  there is nothing to propose. `opSuggestMetadata(store,
+  {author, message?, path?})` writes every proposal in ONE
+  `writeFiles(..., pr: true)` commit; stores without
+  `capabilities.pr` get `forbidden` with reason `no_pr_support`
+  (never a direct commit); no proposals means no PR.
+- `src/main.ts`: `impact eval --golden <file> [--json]`,
+  `impact feedback --data-dir <dir> [--json]` (default:
+  `$WIKIHUB_IMPACT_DATA` or `./.wikihub-impact`) and
+  `impact suggest-metadata [--path <ref>] [--json]` route before
+  the plain `impact <path>` form; human output is formatted per
+  result shape.
+- `fixtures/golden/impact.json`: three golden cases built from
+  the sample wiki - a section added to the orphan page (hits every
+  page mentioning "Setup Guide"), an additive tip (no impact) and a
+  config key added to the FAQ (a deliberate miss: the judge cannot
+  see cross-page config references).
+
+Done-when checks (`test/impact-eval.test.ts`,
+`test/suggest-metadata.test.ts`):
+- The fixture golden set scores identically across two replays:
+  precision 1.0, recall 0.8 (totals: 4 predicted, 5 expected,
+  4 hits), with stable per-case predicted / hits / misses.
+- `loadGoldenFile` rejects malformed JSON, wrong shapes and
+  missing files with `UsageError`.
+- The feedback report aggregates per-signal totals and rates,
+  counts unmatched clicks and handles an empty data dir.
+- The CLI runs `impact eval` and `impact feedback` with a
+  stable `--json` contract.
+- A page whose H1 differs from its name, with endpoints and wiki
+  links, yields `title`, `apis` and `depends_on` (canonical
+  encoded paths; unknown links and self dropped); the serialized
+  body is byte-identical to the source.
+- `opSuggestMetadata` opens exactly one PR that changes only the
+  proposed page's front matter at the head; no-proposal pages stay
+  unchanged on main and head; a local store is refused with
+  `forbidden` and the CLI reports the refusal at usage level.
+
+Notes / assumptions:
+- Scoring is micro (pooled across cases); a case with an empty
+  denominator counts as 1 so trivial golden sets stay stable.
+- Determinism assumes local providers: tests run without
+  `AZURE_OPENAI_*` variables, so the heuristic judge decides.
+- The golden "expected" set is the ground truth of which fixture
+  pages mention the changed content, including H1 and link-text
+  matches; the Setup-Guide H1 match counts as a true positive.
+- Backfill only ever proposes `title`, `apis` and
+  `depends_on` and never overwrites an existing field.
+- `depends_on` entries are the canonical encoded paths returned
+  by `resolveWikiTarget`, matching the tree paths.

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import * as path from "node:path";
 import { type LintIssue, type PageNode } from "@wikihub/core";
 import type { WikiStore } from "@wikihub/storage";
 import {
@@ -17,6 +18,14 @@ import { opImportAdo } from "./ops/import.js";
 import type { ImportReport } from "./ops/importReport.js";
 import { type AdoRestClient } from "./ops/importRest.js";
 import { type ImpactItem, type ImpactMode, opImpact } from "./ops/impact.js";
+import {
+  evalGoldenSet,
+  feedbackReport,
+  loadGoldenFile,
+  type EvalResult,
+  type FeedbackReport,
+} from "./ops/impactEval.js";
+import { opSuggestMetadata, type SuggestResult } from "./ops/suggestMetadata.js";
 import { opLint } from "./ops/lint.js";
 import { opMove } from "./ops/move.js";
 import { opRead } from "./ops/read.js";
@@ -39,6 +48,9 @@ Commands:
   delete <path> [--message M]
   search <query...>             Full-text search across titles and content
   impact <path> [--from-ref R]   Which pages a change to this page may affect
+  impact eval --golden FILE    Replay a golden set; print precision and recall
+  impact feedback [--data-dir D]  Panel feedback by retrieval signal
+  impact suggest-metadata [--path P]  Open a PR proposing front matter
   lint                          Check naming, .order, links, attachments
   import ado --source <path|url> [--out DIR] [--apply] [--squash | --delta]
                                 [--max-path-length N] [--max-file-size BYTES] [--workitem-base URL]
@@ -115,6 +127,27 @@ export async function run(
         result = await opSearch(needStore(), { query: parsed.positional.join(" ") });
         break;
       case "impact": {
+        const sub = parsed.positional[0];
+        if (sub === "eval") {
+          const changes = loadGoldenFile(flagString(parsed.flags, "golden"));
+          result = await evalGoldenSet(needStore(), changes, { env });
+          break;
+        }
+        if (sub === "feedback") {
+          const dataDir =
+            flagStringOpt(parsed.flags, "data-dir") ??
+            env.WIKIHUB_IMPACT_DATA ??
+            path.join(process.cwd(), ".wikihub-impact");
+          result = feedbackReport(dataDir);
+          break;
+        }
+        if (sub === "suggest-metadata") {
+          result = await opSuggestMetadata(needStore(), {
+            author,
+            path: flagStringOpt(parsed.flags, "path"),
+          });
+          break;
+        }
         const outcome = await opImpact(needStore(), {
           path: requirePositional(parsed, "impact", "<path>"),
           fromRef: flagStringOpt(parsed.flags, "from-ref"),
@@ -273,6 +306,28 @@ function humanOutput(command: string, result: unknown): string {
       return r.results.map((x) => `${x.title} (${x.path})`).join("\n");
     }
     case "impact": {
+      const anyResult = result as Record<string, unknown>;
+      if (typeof anyResult.precision === "number") {
+        return formatEval(anyResult as unknown as EvalResult);
+      }
+      if (Array.isArray(anyResult.bySignal)) {
+        const fb = anyResult as unknown as FeedbackReport;
+        if (fb.entries === 0) return "no feedback recorded";
+        const head = `feedback: ${fb.entries} click(s), ${fb.useful} useful, ${fb.unmatched} unmatched`;
+        if (fb.bySignal.length === 0) return head;
+        return [
+          head,
+          ...fb.bySignal.map((s) => `  ${s.signal}: ${s.useful}/${s.total} useful`),
+        ].join("\n");
+      }
+      if (Array.isArray(anyResult.proposals)) {
+        const sg = anyResult as unknown as SuggestResult;
+        if (sg.pr === null) return "no front matter to suggest";
+        return [
+          `opened ${sg.pr.url}`,
+          ...sg.proposals.map((p) => `  ${p.path}: ${p.fields.join(", ")}`),
+        ].join("\n");
+      }
       const r = result as {
         mode: ImpactMode;
         trivial: boolean;
@@ -331,3 +386,17 @@ function formatLint(lint: { issues: LintIssue[]; errors: number; warnings: numbe
 
 // Keep PageNode referenced for downstream consumers of the tree op types.
 export type { PageNode };
+
+function formatEval(ev: EvalResult): string {
+  const lines = [
+    `precision ${ev.precision.toFixed(2)}  recall ${ev.recall.toFixed(2)}`,
+    `(${ev.totals.hits}/${ev.totals.predicted} predicted hit, ${ev.totals.hits}/${ev.totals.expected} expected hit)`,
+  ];
+  for (const c of ev.changes) {
+    lines.push(`${c.path}: ${c.predicted.length > 0 ? c.predicted.join(", ") : "none predicted"}`);
+    if (c.misses.length > 0) lines.push(`  missed: ${c.misses.join(", ")}`);
+    if (c.falsePositives.length > 0)
+      lines.push(`  false positives: ${c.falsePositives.join(", ")}`);
+  }
+  return lines.join("\n");
+}

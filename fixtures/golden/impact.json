@@ -1,0 +1,29 @@
+{
+  "changes": [
+    {
+      "path": "Old-Notes",
+      "before": "# Old Notes\n\nOrphan page: intentionally missing from the root .order so it sorts after the\nlisted pages. Links back to [Home](Home.md) and uses an absolute path\n[/wiki/Release-Notes](/wiki/Release-Notes).\n",
+      "after": "# Old Notes\n\nOrphan page: intentionally missing from the root .order so it sorts after the\nlisted pages. Links back to [Home](Home.md) and uses an absolute path\n[/wiki/Release-Notes](/wiki/Release-Notes).\n## Setup Guide\n\nSee the setup guide for the first run.\n",
+      "expected": [
+        "Home",
+        "Setup-Guide",
+        "Setup-Guide/Tools",
+        "Team-Handbook/Onboarding"
+      ]
+    },
+    {
+      "path": "Tips & Tricks",
+      "before": "# Tips & Tricks\n\n- Use the tree sidebar to jump around.\n- Drag pages to reorder them.\n\n$$\n\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n$$\n",
+      "after": "# Tips & Tricks\n\n- Use the tree sidebar to jump around.\n- Drag pages to reorder them.\n\n$$\n\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n$$\n\n- One more tip: the sidebar remembers the pages you keep open.\n",
+      "expected": []
+    },
+    {
+      "path": "FAQ",
+      "before": "# FAQ\n\n## Can I paste HTML?\n\nYes, inside a sanitize allowlist:\n\n<details>\n<summary>Example</summary>\n\n<p>Raw <em>HTML</em> is kept when safe.</p>\n\n</details>\n",
+      "after": "# FAQ\n\n## Can I paste HTML?\n\nYes, inside a sanitize allowlist:\n\n<details>\n<summary>Example</summary>\n\n<p>Raw <em>HTML</em> is kept when safe.</p>\n\n</details>\n\n## Billing\n\nThe `billing.invoice.retry` key was renamed.\n",
+      "expected": [
+        "Setup-Guide"
+      ]
+    }
+  ]
+}

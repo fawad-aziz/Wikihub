@@ -55,6 +55,24 @@ export {
   type ImpactOutcome,
 } from "./ops/impact.js";
 export {
+  evalGoldenSet,
+  feedbackReport,
+  loadGoldenFile,
+  type EvalCaseResult,
+  type EvalOptions,
+  type EvalResult,
+  type FeedbackReport,
+  type GoldenChange,
+  type SignalStats,
+} from "./ops/impactEval.js";
+export {
+  opSuggestMetadata,
+  suggestFrontMatter,
+  type MetadataProposal,
+  type SuggestOptions,
+  type SuggestResult,
+} from "./ops/suggestMetadata.js";
+export {
   WordHashEmbedder,
   HeuristicLlmClient,
   AzureChatLlmClient,
