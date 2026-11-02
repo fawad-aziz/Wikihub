@@ -10,6 +10,12 @@ const nextConfig = {
       ...config.resolve,
       extensionAlias: { ".js": [".ts", ".tsx", ".js"] },
     };
+    config.module.rules.push({
+      // Workspace templates are imported as raw strings (".md?raw");
+      // files outside the app root need an explicit asset rule.
+      test: /\.md$/,
+      type: "asset/source",
+    });
     return config;
   },
 };

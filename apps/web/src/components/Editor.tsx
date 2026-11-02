@@ -4,10 +4,12 @@ import { useMemo, useState } from "react";
 import { renderMarkdown } from "@wikihub/markdown";
 import { extractFrontMatter, parseFrontMatter, replaceFrontMatter } from "@wikihub/core";
 import type { ActionResult, SaveArgs } from "../lib/actions";
+import type { ImpactCheckResult, ImpactItemView } from "../lib/impact";
 import { pageHref } from "../lib/page";
 import { uploadFileAsMarkdown } from "../lib/upload";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { PageRenderer } from "./PageRenderer";
+import { ImpactPanel } from "./ImpactPanel";
 
 export type { SaveArgs };
 
@@ -20,6 +22,10 @@ interface EditorProps {
   sha: string;
   onSave: (args: SaveArgs) => Promise<ActionResult>;
   onSaved?: (path: string) => void;
+  /** Optional (M29): runs the impact pipeline on the draft. */
+  onCheckImpact?: (args: { ref: string; content: string }) => Promise<ImpactCheckResult>;
+  /** Optional (M29): records a Useful / Not useful rating from the panel. */
+  onRate?: (item: ImpactItemView, useful: boolean) => Promise<unknown>;
 }
 
 /** The IA-01 metadata fields shown in the collapsible form (M24). */
@@ -50,12 +56,24 @@ function NewerVersion({ source }: { source: string }) {
  * Page editor: markdown with a live preview and one Save button. A stale base
  * SHA surfaces the conflict screen, which keeps both versions (FR-05, FR-13).
  */
-export function Editor({ path, title, initialContent, sha, onSave, onSaved }: EditorProps) {
+export function Editor({
+  path,
+  title,
+  initialContent,
+  sha,
+  onSave,
+  onSaved,
+  onCheckImpact,
+  onRate,
+}: EditorProps) {
   const [content, setContent] = useState(initialContent);
   const [ifSha, setIfSha] = useState(sha);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState<ConflictState | null>(null);
+  const [impact, setImpact] = useState<Exclude<ImpactCheckResult, { ok: false }> | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [impactError, setImpactError] = useState<string | null>(null);
 
   const metaValues = useMemo(() => {
     const { raw } = extractFrontMatter(content);
@@ -94,6 +112,16 @@ export function Editor({ path, title, initialContent, sha, onSave, onSaved }: Ed
       return;
     }
     setError(result.reason);
+  }
+
+  async function handleCheckImpact() {
+    if (onCheckImpact === undefined) return;
+    setChecking(true);
+    setImpactError(null);
+    const result = await onCheckImpact({ ref: path, content });
+    setChecking(false);
+    if (result.ok) setImpact(result);
+    else setImpactError(result.reason);
   }
 
   function useIncomingVersion() {
@@ -151,7 +179,25 @@ export function Editor({ path, title, initialContent, sha, onSave, onSaved }: Ed
           {error}
         </p>
       )}
+      {impactError !== null && (
+        <p role="alert" className="wikihub-error">
+          {impactError}
+        </p>
+      )}
+      {impact !== null && (
+        <ImpactPanel result={impact} onRate={onRate ?? (async () => undefined)} />
+      )}
       <div className="wikihub-actions">
+        {onCheckImpact !== undefined && (
+          <button
+            type="button"
+            className="wikihub-button"
+            onClick={handleCheckImpact}
+            disabled={checking || saving}
+          >
+            {checking ? "Checking impact" : "Check impact"}
+          </button>
+        )}
         <button
           type="button"
           className="wikihub-button wikihub-button-primary"

@@ -21,6 +21,7 @@ import { movePageAction, previewMoveAction } from "../../../actions/move";
 import { deletePageAction } from "../../../actions/delete";
 import { reorderAction } from "../../../actions/reorder";
 import { savePageAction } from "../../../actions/save";
+import { checkImpactAction, rateImpactAction } from "../../../actions/impact";
 import { createPageAction } from "../../../actions/create";
 
 export const dynamic = "force-dynamic";
@@ -70,6 +71,8 @@ async function renderEdit(store: WikiStore, tree: PageNode[], node: PageNode) {
         initialContent={file.content}
         sha={file.sha}
         onSave={savePageAction}
+        onCheckImpact={checkImpactAction}
+        onRate={rateImpactAction}
       />
     </WikiShell>
   );

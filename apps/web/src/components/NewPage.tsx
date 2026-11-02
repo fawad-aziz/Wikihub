@@ -6,10 +6,10 @@ import type { ActionResult } from "../lib/actions";
 import { pageHref } from "../lib/page";
 import { uploadFileAsMarkdown } from "../lib/upload";
 import { MarkdownEditor } from "./MarkdownEditor";
-import apiChangeTemplate from "@wikihub/core/templates/api-change.md?raw";
-import bugTemplate from "@wikihub/core/templates/bug.md?raw";
-import featureTemplate from "@wikihub/core/templates/feature.md?raw";
-import supportabilityTemplate from "@wikihub/core/templates/supportability.md?raw";
+import apiChangeTemplate from "../../../../packages/core/templates/api-change.md?raw";
+import bugTemplate from "../../../../packages/core/templates/bug.md?raw";
+import featureTemplate from "../../../../packages/core/templates/feature.md?raw";
+import supportabilityTemplate from "../../../../packages/core/templates/supportability.md?raw";
 /** The four IA-01 page templates, offered but never forced (M24). */
 const TEMPLATES = [
   { id: "feature", label: "Feature", content: featureTemplate },

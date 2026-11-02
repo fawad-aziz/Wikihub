@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "outDir": "dist", "rootDir": "." },
-  "include": ["src", "test", "bin"]
+  "include": ["src", "test", "bin", "../impact/src/node-sqlite.d.ts"]
 }

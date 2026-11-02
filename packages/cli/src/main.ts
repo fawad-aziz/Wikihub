@@ -16,6 +16,7 @@ import { opDelete } from "./ops/delete.js";
 import { opImportAdo } from "./ops/import.js";
 import type { ImportReport } from "./ops/importReport.js";
 import { type AdoRestClient } from "./ops/importRest.js";
+import { type ImpactItem, type ImpactMode, opImpact } from "./ops/impact.js";
 import { opLint } from "./ops/lint.js";
 import { opMove } from "./ops/move.js";
 import { opRead } from "./ops/read.js";
@@ -37,6 +38,7 @@ Commands:
   move <path> --to P [--title T] [--message M]
   delete <path> [--message M]
   search <query...>             Full-text search across titles and content
+  impact <path> [--from-ref R]   Which pages a change to this page may affect
   lint                          Check naming, .order, links, attachments
   import ado --source <path|url> [--out DIR] [--apply] [--squash | --delta]
                                 [--max-path-length N] [--max-file-size BYTES] [--workitem-base URL]
@@ -112,6 +114,15 @@ export async function run(
       case "search":
         result = await opSearch(needStore(), { query: parsed.positional.join(" ") });
         break;
+      case "impact": {
+        const outcome = await opImpact(needStore(), {
+          path: requirePositional(parsed, "impact", "<path>"),
+          fromRef: flagStringOpt(parsed.flags, "from-ref"),
+          env,
+        });
+        result = { ...outcome.report, recorded: outcome.recorded };
+        break;
+      }
       case "lint":
         result = await opLint(needStore());
         break;
@@ -260,6 +271,24 @@ function humanOutput(command: string, result: unknown): string {
       const r = result as { results: Array<{ title: string; path: string }> };
       if (r.results.length === 0) return "no results";
       return r.results.map((x) => `${x.title} (${x.path})`).join("\n");
+    }
+    case "impact": {
+      const r = result as {
+        mode: ImpactMode;
+        trivial: boolean;
+        items: ImpactItem[];
+      };
+      if (r.mode === "off") return "impact is off for this wiki";
+      if (r.mode === "shadow") return "shadow mode: report recorded, not shown";
+      if (r.trivial) return "trivial change: judge skipped";
+      if (r.items.length === 0) return "no affected pages found";
+      return r.items
+        .map((item) => {
+          const signals = item.signals.length > 0 ? ` (signals: ${item.signals.join(", ")})` : "";
+          const quote = item.quote !== "" ? `\n  "${item.quote}"` : "";
+          return `[${item.confidence.toFixed(2)}] ${item.page}${signals}\n  ${item.reason}${quote}`;
+        })
+        .join("\n");
     }
     case "import": {
       const r = result as ImportReport;

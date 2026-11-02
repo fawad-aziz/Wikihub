@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@wikihub/core": "workspace:*",
+    "@wikihub/impact": "workspace:*",
     "@wikihub/storage": "workspace:*"
   },
   "devDependencies": {

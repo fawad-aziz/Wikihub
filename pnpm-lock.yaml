@@ -38,6 +38,9 @@ importers:
       '@wikihub/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@wikihub/impact':
+        specifier: workspace:*
+        version: link:../../packages/impact
       '@wikihub/markdown':
         specifier: workspace:*
         version: link:../../packages/markdown
@@ -99,6 +102,9 @@ importers:
       '@wikihub/core':
         specifier: workspace:*
         version: link:../core
+      '@wikihub/impact':
+        specifier: workspace:*
+        version: link:../impact
       '@wikihub/storage':
         specifier: workspace:*
         version: link:../storage

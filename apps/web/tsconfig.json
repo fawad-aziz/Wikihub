@@ -17,9 +17,17 @@
       "@wikihub/cli": ["../../packages/cli/src/index.ts"],
       "@wikihub/core": ["../../packages/core/src/index.ts"],
       "@wikihub/markdown": ["../../packages/markdown/src/index.ts"],
+      "@wikihub/impact": ["../../packages/impact/src/index.ts"],
       "@wikihub/storage": ["../../packages/storage/src/index.ts"]
     }
   },
-  "include": ["next-env.d.ts", "src", "test", "e2e", ".next/types/**/*.ts"],
+  "include": [
+    "next-env.d.ts",
+    "src",
+    "test",
+    "e2e",
+    ".next/types/**/*.ts",
+    "../../packages/impact/src/node-sqlite.d.ts"
+  ],
   "exclude": ["node_modules"]
 }

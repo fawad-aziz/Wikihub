@@ -1219,3 +1219,58 @@ Notes / assumptions:
 - The `log` hook records one entry per model call (page, attempt,
   response) without page bodies (IA-08); wiring it to file logging
   happens with the report surfaces in M29/M30.
+
+## M29: Impact report in the editor and CLI - DONE
+
+CLI (`packages/cli`):
+- `ops/impact.ts`: `opImpact(store, {path, fromRef?, draft?, mode?,
+  dataDir?, index?, providers?, repo?, env?})` -> `{report, recorded}`.
+  `ImpactMode = "off" | "shadow" | "on"`; `impactMode(config,
+  isProduction)` reads the `impact` config key and defaults to on in
+  dev and shadow in production. `recordReport(dataDir, report)`
+  appends to `<dataDir>/reports.jsonl`; `recordFeedback(dataDir,
+  {ref, candidate, quote, useful})` appends to `feedback.jsonl` (IA-09).
+- `ops/localProviders.ts`: `WordHashEmbedder` and `HeuristicLlmClient`
+  (a candidate is affected when an entity of the changed page appears
+  verbatim on it; the matched entity is the quote, so the judge's
+  evidence rule holds) are the offline fallback; `AzureChatLlmClient`
+  + `AzureOpenAiEmbedder` are used when `AZURE_OPENAI_ENDPOINT`,
+  `AZURE_OPENAI_EMBED_DEPLOYMENT` and `AZURE_OPENAI_API_KEY` are all
+  set (`makeImpactProviders`).
+- `main.ts`: `impact <path> [--from-ref R]` prints the JSON report;
+  `tsconfig.json` includes the impact package's `node-sqlite.d.ts`
+  shim because the CLI now compiles `@wikihub/impact` from source.
+
+Web (`apps/web`):
+- `src/lib/impact.ts`: `performImpactCheck` (index + pipeline on the
+  draft), `performImpactFeedback`, `performImpactMode`,
+  `clearImpactState`, `getImpactIndex` and `impactDataDir`
+  (`WIKIHUB_IMPACT_DATA` or `.wikihub-dev/impact`).
+- `src/components/ImpactPanel.tsx`: confidence groups with reason,
+  quote, signals and Useful / Not useful buttons; page titles are
+  decoded with `fileNameToTitle`.
+- `src/components/Editor.tsx`: Check impact button and the side panel.
+- `src/components/NewPage.tsx` + `next.config.mjs`: template `?raw`
+  imports now use relative paths and a webpack `asset/source` rule for
+  `.md` files (the exports-field match fails on `?raw` for files
+  outside the app root).
+- `src/actions/impact.ts`: `rateImpactAction(item, useful)` records a
+  feedback line per click.
+- `tsconfig.json`: `@wikihub/impact` path mapping and the
+  `node-sqlite.d.ts` shim include (same reason as the CLI).
+
+Done-when checks:
+- Playwright e2e (`e2e/impact.spec.ts`): editing the CI - Pipeline
+  page shows the planted affected page in the panel. Green.
+- Shadow mode stores the full report in `reports.jsonl` and returns no
+  items (`test/impact.test.ts`).
+- Feedback clicks are recorded (`test/impact-panel.test.tsx`,
+  `test/editor-impact.test.tsx`, `test/impact.test.ts`).
+
+Notes / assumptions:
+- Local deterministic providers are the offline fallback; the hosted
+  Azure pair is selected purely from environment variables.
+- Shadow mode hides the items but keeps the full report on disk.
+- One wiki = one store, so the index repo key is the constant
+  `"wiki"`; the webhook route's push handling that clears the impact
+  state ships in M30 with the same file.

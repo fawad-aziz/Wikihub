@@ -43,5 +43,24 @@ export {
   type MoveResult,
 } from "./ops/move.js";
 export { opDelete, type DeleteOptions, type DeleteResult } from "./ops/delete.js";
+export {
+  opImpact,
+  impactMode,
+  recordReport,
+  recordFeedback,
+  type ImpactMode,
+  type ImpactItem,
+  type ImpactReport,
+  type ImpactOptions,
+  type ImpactOutcome,
+} from "./ops/impact.js";
+export {
+  WordHashEmbedder,
+  HeuristicLlmClient,
+  AzureChatLlmClient,
+  makeImpactProviders,
+  type ImpactProviders,
+  type AzureChatConfig,
+} from "./ops/localProviders.js";
 export { opAttach, type AttachOptions, type AttachResult } from "./ops/attach.js";
 export { opSearch, type SearchOptions, type SearchOpResult } from "./ops/search.js";
