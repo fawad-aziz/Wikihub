@@ -137,6 +137,9 @@ importers:
       '@wikihub/core':
         specifier: workspace:*
         version: link:../core
+      '@wikihub/storage':
+        specifier: workspace:*
+        version: link:../storage
     devDependencies:
       '@types/node':
         specifier: ^20.14.0

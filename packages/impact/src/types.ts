@@ -33,3 +33,46 @@ export interface WikiPage {
   path: string;
   markdown: string;
 }
+
+/** Derived data for one page, as stored in the impact index (M26). */
+export interface IndexPage {
+  repo: string;
+  path: string;
+  title: string;
+  frontmatter: Record<string, unknown> | null;
+  entities: Entity[];
+  /** Unresolved internal link hrefs (deduped, sorted); resolved at query time. */
+  rawLinks: string[];
+  chunks: Chunk[];
+}
+
+/** Outgoing/incoming page links for one page (M26). */
+export interface Neighbors {
+  outgoing: string[];
+  incoming: string[];
+}
+
+/** Optional filters for ImpactIndex.queryEntities (M26). */
+export interface EntityQuery {
+  type?: EntityType;
+  /** Exact entity value. */
+  value?: string;
+}
+
+/**
+ * Impact index (M26, IA-02/IA-03). Every query is scoped to one repo so
+ * permission filters can be applied at query time on every request.
+ */
+export interface ImpactIndex {
+  upsertPage(page: IndexPage): void;
+  removePage(repo: string, path: string): void;
+  /** Paths currently indexed for a repo (sorted). */
+  listPages(repo: string): string[];
+  /** Entities of one repo, optionally filtered by type and/or value. */
+  queryEntities(repo: string, query?: EntityQuery): Entity[];
+  /** Resolved outgoing/incoming links of one page. */
+  neighbors(repo: string, path: string): Neighbors;
+  /** Page paths whose title or body text contains the needle (case-insensitive). */
+  search(repo: string, needle: string): string[];
+  close(): void;
+}

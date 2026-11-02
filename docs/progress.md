@@ -1092,3 +1092,42 @@ Notes / assumptions:
   exclusion applies in `extractEntities` (verified by the golden tests).
 - New package `@wikihub/impact` added to `vitest.workspace.ts`; no new
   runtime dependencies (reuses `@wikihub/core`).
+## M26: Impact index and incremental updates - DONE
+
+Extended `packages/impact`:
+- `types.ts`: `IndexPage`, `Neighbors`, `EntityQuery`, `ImpactIndex`
+  (`upsertPage`, `removePage`, `listPages`, `queryEntities`, `neighbors`,
+  `search`, `close`).
+- `analyzePage.ts`: derives a page row (title, front matter, entities,
+  internal link hrefs, chunks) from a page source.
+- `sqliteIndex.ts`: SQLite implementation on the built-in `node:sqlite`
+  module (Node >= 22.5, no new dependency). One `pages` row per page plus
+  one `entities` row per entity; queries are repo-scoped so permission
+  filters (IA-03) apply at query time.
+- `buildIndex.ts`: `buildIndex` (full rebuild, idempotent, drops vanished
+  pages) and `updateIndex` (changed paths only, the webhook path of IA-02).
+- `contract.ts`: shared `runIndexContract` suite any implementation passes.
+
+Done-when checks (`packages/impact/test/`):
+- The contract suite passes on the SQLite index (`sqliteIndex.test.ts`),
+  including "a query for repo A never returns a page from repo B".
+- A full rebuild and a sequence of incremental updates (add, update,
+  delete) give identical snapshots of listPages/queryEntities/neighbors/
+  search (`buildIndex.test.ts`).
+- File-backed index survives close/reopen.
+
+Notes / assumptions:
+- `node:sqlite` is not in `module.builtinModules`, so vite cannot
+  externalize a static import; `sqliteIndex.ts` loads it via
+  `createRequire`. A minimal ambient declaration (`src/node-sqlite.d.ts`)
+  stands in for the missing @types/node@22 types; no dependency changes.
+- The index stores unresolved internal link hrefs and resolves them against
+  the repo's current page set at query time, so deleting a page removes it
+  from every other page's links automatically (matches M25 link-graph
+  semantics).
+- `listPages` was added to the interface beyond the PRD's five methods:
+  full rebuilds need to know which repo pages to drop.
+- New workspace dependency `@wikihub/storage` in `packages/impact`
+  (type-only use of `WikiStore`).
+- SQLite disk access lives in the impact index by PRD design; `core` and
+  `markdown` remain I/O-free.

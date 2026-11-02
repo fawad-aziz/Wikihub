@@ -9,7 +9,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@wikihub/core": "workspace:*"
+    "@wikihub/core": "workspace:*",
+    "@wikihub/storage": "workspace:*"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
