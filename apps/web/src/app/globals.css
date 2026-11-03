@@ -68,3 +68,12 @@
   gap: var(--sp-2);
   margin-top: var(--sp-3);
 }
+
+/* The kit hides the sidebar via visibility when closed, but the component
+   also sets the `hidden` attribute (display:none), which takes the sidebar
+   out of grid auto-placement; without explicit placement, main would land
+   in the 0-width track and collapse the page. Pin main to the content
+   track in both states. */
+.main {
+  grid-column: 2;
+}

@@ -12,3 +12,5 @@ coverage/
 .tools/
 playwright-report/
 test-results/
+# Working copy of the full PRD; the canonical split lives in docs/prd.
+PRD.md
