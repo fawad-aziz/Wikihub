@@ -30,7 +30,7 @@ describe("WikiShell navigation collapse", () => {
     const toggle = screen.getByRole("button", { name: "Hide page navigation" });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(toggle).toHaveAttribute("aria-controls", "wikihub-sidebar");
-    expect(screen.getByRole("navigation", { name: "Wiki pages" })).toBeVisible();
+    expect(screen.getByRole("navigation", { name: "Pages" })).toBeVisible();
   });
 
   it("hides the sidebar, flips the toggle, and remembers the choice", () => {
@@ -47,7 +47,7 @@ describe("WikiShell navigation collapse", () => {
     renderShell();
     fireEvent.click(screen.getByRole("button", { name: "Hide page navigation" }));
     fireEvent.click(screen.getByRole("button", { name: "Show page navigation" }));
-    expect(screen.getByRole("navigation", { name: "Wiki pages" })).toBeVisible();
+    expect(screen.getByRole("navigation", { name: "Pages" })).toBeVisible();
     expect(window.localStorage.getItem(NAV_HIDDEN_STORAGE_KEY)).toBe("0");
   });
 

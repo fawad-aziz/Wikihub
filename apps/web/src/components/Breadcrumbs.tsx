@@ -4,20 +4,15 @@ import { pageHref, type Crumb } from "../lib/page";
 export function Breadcrumbs({ items }: { items: Crumb[] }) {
   if (items.length === 0) return null;
   return (
-    <nav aria-label="Breadcrumb" className="wikihub-breadcrumbs">
+    <ol className="crums" aria-label="Breadcrumb">
       {items.map((item, index) => {
         const last = index === items.length - 1;
         return (
-          <span key={item.path}>
-            {last ? (
-              <span aria-current="page">{item.title}</span>
-            ) : (
-              <a href={pageHref(item.path)}>{item.title}</a>
-            )}
-            {!last && " / "}
-          </span>
+          <li key={item.path} aria-current={last ? "page" : undefined}>
+            {last ? <span>{item.title}</span> : <a href={pageHref(item.path)}>{item.title}</a>}
+          </li>
         );
       })}
-    </nav>
+    </ol>
   );
 }

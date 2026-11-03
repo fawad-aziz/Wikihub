@@ -5,22 +5,24 @@ export interface Backlink {
   path: string;
 }
 
-/** The pages that link to the current page (FR-22). */
+/** The pages that link to the current page (FR-22), in the page footer. */
 export function BacklinksView({ links }: { links: Backlink[] }) {
   return (
-    <section className="wikihub-backlinks">
-      <h2 className="wikihub-backlinks-title">Links to this page</h2>
-      {links.length === 0 ? (
-        <p className="wikihub-backlinks-empty">No links to this page</p>
-      ) : (
-        <ul className="wikihub-backlinks-list">
-          {links.map((link) => (
-            <li key={link.path}>
-              <a href={pageHref(link.path)}>{link.title}</a>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <footer className="page-foot">
+      <section>
+        <h2>Links to this page</h2>
+        {links.length === 0 ? (
+          <p className="stamp">No links to this page</p>
+        ) : (
+          <ul className="link-list">
+            {links.map((link) => (
+              <li key={link.path}>
+                <a href={pageHref(link.path)}>{link.title}</a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </footer>
   );
 }

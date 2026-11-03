@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import type { TreeNode } from "@wikihub/cli";
+import { Icon } from "./Icon";
 import { SearchBox } from "./SearchBox";
 import { Sidebar, type ReorderArgs } from "./Sidebar";
+import { ThemeToggle } from "./ThemeToggle";
 
 /** localStorage key for the collapsed-navigation choice. */
 export const NAV_HIDDEN_STORAGE_KEY = "wikihub.nav-hidden";
@@ -51,40 +53,32 @@ export function WikiShell({ tree, currentPath, onReorder, children }: WikiShellP
 
   const hidden = restored && navHidden;
   return (
-    <div className={"wikihub-layout" + (hidden ? " wikihub-layout-nav-hidden" : "")}>
+    <div className={"app" + (hidden ? " app--sidebar-closed" : "")}>
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
-      <header className="wikihub-header">
-        <a href="/" className="wikihub-logo">
-          Wikihub
-        </a>
+      <header className="header">
         <button
           type="button"
-          className="wikihub-nav-toggle"
+          className="btn btn--quiet btn--icon"
           aria-label={navHidden ? "Show page navigation" : "Hide page navigation"}
           aria-expanded={!navHidden}
           aria-controls="wikihub-sidebar"
           onClick={toggleNav}
         >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 16 16"
-            width="16"
-            height="16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-          >
-            <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" />
-            <line x1="6.5" y1="2.75" x2="6.5" y2="13.25" />
-          </svg>
+          <Icon name="sidebar" />
         </button>
+        <a className="brand" href="/">
+          <span className="brand__mark">W</span>
+          Wikihub
+        </a>
+        <div className="header__spacer" />
         <SearchBox />
+        <ThemeToggle />
       </header>
-      <div className="wikihub-body">
+      <div className="app__body">
         <Sidebar tree={tree} currentPath={currentPath} onReorder={onReorder} hidden={hidden} />
-        <main id="main-content" className="wikihub-main">
+        <main id="main-content" className="main">
           {children}
         </main>
       </div>

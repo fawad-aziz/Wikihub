@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { TreeNode } from "@wikihub/cli";
 import { pageHref } from "../lib/page";
+import { Icon } from "./Icon";
 
 export interface ReorderArgs {
   /** Directory whose siblings are reordered; "" for the wiki root. */
@@ -62,6 +63,8 @@ export function Sidebar({ tree, currentPath, onReorder, hidden }: SidebarProps) 
     defaultCollapsed(tree, currentPath),
   );
   const [drag, setDrag] = useState<DragState | null>(null);
+  /** Path of the row currently highlighted as a drop target. */
+  const [dropOn, setDropOn] = useState<string | null>(null);
 
   const toggle = (key: string) => {
     setCollapsed((prev) => {
@@ -72,25 +75,42 @@ export function Sidebar({ tree, currentPath, onReorder, hidden }: SidebarProps) 
     });
   };
 
+  const clearDrag = () => {
+    setDrag(null);
+    setDropOn(null);
+  };
+
   const handleDrop = (dir: string, siblings: TreeNode[], target: TreeNode): void => {
-    if (onReorder === undefined || drag === null || drag.dir !== dir) return;
+    if (onReorder === undefined || drag === null || drag.dir !== dir) {
+      clearDrag();
+      return;
+    }
     if (drag.name === baseOfNode(target)) {
-      setDrag(null);
+      clearDrag();
       return;
     }
     const names = siblings
       .map((sibling) => baseOfNode(sibling))
       .filter((name) => name !== drag.name);
     const index = names.indexOf(baseOfNode(target));
-    if (index === -1) return;
+    if (index === -1) {
+      clearDrag();
+      return;
+    }
     names.splice(index, 0, drag.name);
     onReorder({ dir, order: names });
-    setDrag(null);
+    clearDrag();
   };
 
   return (
-    <nav id="wikihub-sidebar" aria-label="Wiki pages" className="wikihub-sidebar" hidden={hidden}>
-      <ul className="wikihub-tree">
+    <nav id="wikihub-sidebar" className="sidebar" aria-label="Pages" hidden={hidden}>
+      <div className="sidebar__head">
+        <span className="sidebar__title">Pages</span>
+        <a className="btn btn--quiet btn--icon" href="/wiki/new" aria-label="New page">
+          <Icon name="plus" />
+        </a>
+      </div>
+      <ul className="tree">
         {tree.map((node) => (
           <TreeItem
             key={nodeKey(node)}
@@ -101,8 +121,15 @@ export function Sidebar({ tree, currentPath, onReorder, hidden }: SidebarProps) 
             collapsed={collapsed}
             onToggle={toggle}
             reorderable={onReorder !== undefined}
+            drag={drag}
+            dropOn={dropOn}
             onDragStartNode={(dir, name) => setDrag({ dir, name })}
+            onDragOverNode={(dir, path) => {
+              if (drag === null) return;
+              setDropOn(drag.dir === dir ? path : null);
+            }}
             onDropNode={handleDrop}
+            onDragEndNode={clearDrag}
           />
         ))}
       </ul>
@@ -120,8 +147,12 @@ interface TreeItemProps {
   collapsed: Set<string>;
   onToggle: (key: string) => void;
   reorderable: boolean;
+  drag: DragState | null;
+  dropOn: string | null;
   onDragStartNode: (dir: string, name: string) => void;
+  onDragOverNode: (dir: string, path: string) => void;
   onDropNode: (dir: string, siblings: TreeNode[], target: TreeNode) => void;
+  onDragEndNode: () => void;
 }
 
 function TreeItem({
@@ -132,17 +163,27 @@ function TreeItem({
   collapsed,
   onToggle,
   reorderable,
+  drag,
+  dropOn,
   onDragStartNode,
+  onDragOverNode,
   onDropNode,
+  onDragEndNode,
 }: TreeItemProps) {
   const key = nodeKey(node);
   const hasChildren = node.children.length > 0;
   const isCollapsed = collapsed.has(key);
   const isCurrent = currentPath !== null && node.path === currentPath;
+  const isDragging = drag !== null && drag.name === baseOfNode(node);
+  const rowClass =
+    "tree__row" +
+    (isCurrent ? " tree__row--current" : "") +
+    (isDragging ? " tree__row--dragging" : "") +
+    (dropOn === node.path ? " tree__row--drop-before" : "");
   return (
-    <li className="wikihub-tree-item">
+    <li>
       <div
-        className="wikihub-tree-row"
+        className={rowClass}
         draggable={reorderable}
         onDragStart={(event) => {
           event.stopPropagation();
@@ -150,33 +191,40 @@ function TreeItem({
           onDragStartNode(dir, baseOfNode(node));
         }}
         onDragOver={(event) => {
-          if (reorderable) event.preventDefault();
+          if (!reorderable) return;
+          event.preventDefault();
+          onDragOverNode(dir, node.path ?? "");
         }}
         onDrop={(event) => {
           event.preventDefault();
           event.stopPropagation();
           onDropNode(dir, siblings, node);
         }}
+        onDragEnd={onDragEndNode}
       >
         {hasChildren ? (
           <button
             type="button"
-            className="wikihub-twisty"
+            className="tree__toggle"
             aria-expanded={!isCollapsed}
             aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${node.title}`}
             onClick={() => onToggle(key)}
           >
-            <span aria-hidden="true">{isCollapsed ? "\u25B8" : "\u25BE"}</span>
+            <Icon name="chevron" />
           </button>
         ) : (
-          <span className="wikihub-twisty-spacer" aria-hidden="true" />
+          <span className="tree__spacer" aria-hidden="true" />
         )}
-        <a href={pageHref(node.path ?? "")} aria-current={isCurrent ? "page" : undefined}>
+        <a
+          className="tree__link"
+          href={pageHref(node.path ?? "")}
+          aria-current={isCurrent ? "page" : undefined}
+        >
           {node.title}
         </a>
       </div>
       {hasChildren && !isCollapsed && (
-        <ul className="wikihub-tree-children">
+        <ul>
           {node.children.map((child) => (
             <TreeItem
               key={nodeKey(child)}
@@ -187,8 +235,12 @@ function TreeItem({
               collapsed={collapsed}
               onToggle={onToggle}
               reorderable={reorderable}
+              drag={drag}
+              dropOn={dropOn}
               onDragStartNode={onDragStartNode}
+              onDragOverNode={onDragOverNode}
               onDropNode={onDropNode}
+              onDragEndNode={onDragEndNode}
             />
           ))}
         </ul>

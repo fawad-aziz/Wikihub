@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { pageHref } from "../lib/page";
+import { Icon } from "./Icon";
 
 export interface SearchBoxResult {
   path: string;
@@ -39,39 +40,41 @@ export function SearchBox() {
   }
 
   return (
-    <form className="wikihub-search" role="search" onSubmit={submit}>
+    <form className="search" role="search" onSubmit={submit}>
+      <label className="sr-only" htmlFor="wikihub-search">
+        Search the wiki
+      </label>
+      <Icon name="search" />
       <input
-        aria-label="Search the wiki"
-        className="wikihub-search-input"
-        placeholder="Search the wiki"
+        id="wikihub-search"
+        className="search__input"
+        type="search"
+        placeholder="Search pages"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         disabled={searching}
       />
-      <button type="submit" className="wikihub-button" disabled={searching}>
-        Search
-      </button>
-      {searching && <p className="wikihub-upload-status">Searching…</p>}
+      <span className="search__kbd kbd">/</span>
+      {searching && <p className="stamp">Searching…</p>}
       {error !== null && (
-        <p role="alert" className="wikihub-error">
+        <p role="alert" className="field__error">
           {error}
         </p>
       )}
-      {results !== null && results.length === 0 && (
-        <p className="wikihub-search-empty">No results</p>
-      )}
+      {results !== null && results.length === 0 && <p className="stamp">No results</p>}
       {results !== null && results.length > 0 && (
-        <ul className="wikihub-search-results">
-          {results.map((r) => (
-            <li key={r.path}>
-              <a href={pageHref(r.path)}>{r.title}</a>
-              <span
-                className="wikihub-search-snippet"
-                dangerouslySetInnerHTML={{ __html: r.snippet }}
-              />
-            </li>
-          ))}
-        </ul>
+        <div className="search-results">
+          <ul className="results">
+            {results.map((r) => (
+              <li key={r.path} className="result">
+                <a className="result__title" href={pageHref(r.path)}>
+                  {r.title}
+                </a>
+                <p className="result__snippet" dangerouslySetInnerHTML={{ __html: r.snippet }} />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </form>
   );

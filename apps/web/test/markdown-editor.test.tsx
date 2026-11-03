@@ -47,7 +47,7 @@ describe("MarkdownEditor uploads", () => {
       ),
     );
     await vi.waitFor(() => {
-      const img = container.querySelector(".wikihub-editor-preview img");
+      const img = container.querySelector(".editor__pane--preview img");
       expect(img).not.toBeNull();
       expect(img!.getAttribute("src")).toBe("/.attachments/shot.png");
     });
@@ -77,7 +77,7 @@ describe("MarkdownEditor uploads", () => {
     const { container } = render(
       <MarkdownEditor value="" onChange={onChange} onUploadFile={onUploadFile} />,
     );
-    const grid = container.querySelector(".wikihub-editor-grid");
+    const grid = container.querySelector(".editor__split");
     expect(grid).not.toBeNull();
     fireEvent.drop(grid!, { dataTransfer: { files: [imageFile("d.png")] } });
     await vi.waitFor(() => expect(onUploadFile).toHaveBeenCalledTimes(1));

@@ -1486,3 +1486,36 @@ Notes / assumptions:
   through the M31 PR flow.
 - One new dependency: `yaml` in `@wikihub/impact` for OpenAPI YAML
   spec parsing (M32).
+
+## UI: apply the Wikihub design kit to the web shell - DONE
+
+Applied the plain-CSS kit in `design/` (`tokens.css` + `wikihub.css`,
+imported by the root layout) to every `apps/web` component. Shell,
+sidebar, search, reader, editor, dialogs, toolbar, history and impact
+views now use the kit classes; the old `wikihub-*` stylesheet was
+replaced by app-only glue in `globals.css`. Four web tests that
+asserted the old class names or labels were updated to the kit.
+
+Notes / assumptions:
+- The reader keeps the markdown `# Title` h1 as the visible page
+  title (no separate `.page-title` h1, which would duplicate it).
+  No test constrains the reader route layout.
+- `HistoryView` keeps `title` in its (optional) props interface but
+  no longer renders it; the history route renders the title in
+  `.page-head`, and history now shows the commit list alongside the
+  diff (per `design/reference.html`).
+- Move/Delete dialogs use a native `<dialog>` (`showModal()` with an
+  `open`-attribute fallback for jsdom); Escape via a document
+  listener plus `onCancel`.
+- PageToolbar: Edit stays a primary button; New subpage / Move or
+  rename / Delete page moved into an overflow menu (no existing test
+  constrains the toolbar).
+- Sidebar `aria-label` changed from "Wiki pages" to "Pages" to match
+  the kit; the nav-collapse test was updated to match.
+- `MarkdownEditor`: `trailingLabel` became the `topSlot` prop;
+  `withPreview` defaults to true.
+- App-only glue classes (not in the kit) were added to
+  `globals.css`: `.skip-link`, `.editor__split--solo`, `.md-slot`,
+  `.newpage-row`, `.stamp--warn`, `.search-results`, `.compare-form`,
+  `.conflict-actions`.
+- No new dependencies.

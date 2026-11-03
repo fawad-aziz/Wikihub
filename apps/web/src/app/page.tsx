@@ -12,9 +12,13 @@ export default async function IndexPage() {
   const home = firstPage(treeOf(meta));
   if (home === null) {
     return (
-      <main id="main-content" className="wikihub-main">
-        <h1>Wikihub</h1>
-        <p>This wiki has no pages yet.</p>
+      <main id="main-content" className="main">
+        <div className="page page--single">
+          <div className="empty">
+            <h1>Wikihub</h1>
+            <p>This wiki has no pages yet.</p>
+          </div>
+        </div>
       </main>
     );
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { fileNameToTitle } from "@wikihub/core";
 import type { ImpactCheckResult, ImpactItemView } from "../lib/impact";
 export type { ImpactItemView };
@@ -46,6 +46,14 @@ function titleOf(page: string): string {
   }
 }
 
+function badgeClass(confidence: number): string {
+  return confidence >= HIGH
+    ? "badge badge--high"
+    : confidence >= MEDIUM
+      ? "badge badge--medium"
+      : "badge";
+}
+
 /** One candidate: link, reason, verbatim quote, signals, feedback buttons. */
 function ImpactRow({ item, onRate }: { item: ImpactItemView; onRate: ImpactPanelProps["onRate"] }) {
   const [rated, setRated] = useState<boolean | null>(null);
@@ -60,34 +68,48 @@ function ImpactRow({ item, onRate }: { item: ImpactItemView; onRate: ImpactPanel
   }
 
   return (
-    <li className="wikihub-impact-item">
-      <a href={item.href} className="wikihub-impact-link">
-        {titleOf(item.page)}
-      </a>
-      <span className="wikihub-impact-confidence">{Math.round(item.confidence * 100)}%</span>
-      <p className="wikihub-impact-reason">{item.reason}</p>
-      {item.quote !== "" && <blockquote className="wikihub-impact-quote">{item.quote}</blockquote>}
-      {item.signals.length > 0 && (
-        <ul className="wikihub-impact-signals">
-          {item.signals.map((signal) => (
-            <li key={signal}>{signal}</li>
-          ))}
-        </ul>
-      )}
-      <div className="wikihub-impact-feedback">
-        <button type="button" disabled={busy || rated !== null} onClick={() => rate(true)}>
+    <article className="impact__item">
+      <h3>
+        <a href={item.href}>{titleOf(item.page)}</a>{" "}
+        <span className={badgeClass(item.confidence)}>{Math.round(item.confidence * 100)}%</span>
+      </h3>
+      <p className="impact__why">{item.reason}</p>
+      {item.quote !== "" && <blockquote className="impact__quote">{item.quote}</blockquote>}
+      <div className="impact__foot">
+        <button
+          type="button"
+          className="btn btn--quiet"
+          disabled={busy || rated !== null}
+          onClick={() => rate(true)}
+        >
           Useful
         </button>
-        <button type="button" disabled={busy || rated !== null} onClick={() => rate(false)}>
+        <button
+          type="button"
+          className="btn btn--quiet"
+          disabled={busy || rated !== null}
+          onClick={() => rate(false)}
+        >
           Not useful
         </button>
+        {item.signals.length > 0 && (
+          <span className="stamp">
+            Found by:{" "}
+            {item.signals.map((signal, index) => (
+              <Fragment key={signal}>
+                <span>{signal}</span>
+                {index < item.signals.length - 1 ? ", " : ""}
+              </Fragment>
+            ))}
+          </span>
+        )}
         {rated !== null && (
-          <span className="wikihub-impact-rated">
+          <span className="stamp">
             {rated ? "Thanks - marked useful" : "Thanks - marked not useful"}
           </span>
         )}
       </div>
-    </li>
+    </article>
   );
 }
 
@@ -96,46 +118,49 @@ export function ImpactPanel({ result, onRate }: ImpactPanelProps) {
   const { mode, trivial, items, errors, modelCalls } = result;
   if (mode === "shadow") {
     return (
-      <section className="wikihub-impact" aria-label="Impact analysis">
+      <aside className="impact" aria-label="Impact analysis">
         <p>Shadow mode: results recorded, not shown.</p>
-      </section>
+      </aside>
     );
   }
   if (trivial) {
     return (
-      <section className="wikihub-impact" aria-label="Impact analysis">
+      <aside className="impact" aria-label="Impact analysis">
         <p>Trivial change: the judge was skipped.</p>
-      </section>
+      </aside>
     );
   }
   if (items.length === 0) {
     return (
-      <section className="wikihub-impact" aria-label="Impact analysis">
+      <aside className="impact" aria-label="Impact analysis">
         <p>
           No affected pages found ({modelCalls} model call{modelCalls === 1 ? "" : "s"}).
         </p>
-      </section>
+      </aside>
     );
   }
   const groups = groupItems(items);
   return (
-    <section className="wikihub-impact" aria-label="Impact analysis">
-      <h2>Potentially affected pages</h2>
+    <aside className="impact" aria-label="Impact analysis">
+      <div className="impact__head">
+        <h2>Potentially affected pages</h2>
+        <span className="badge">
+          {items.length} page{items.length === 1 ? "" : "s"}
+        </span>
+      </div>
       {groups.map((group) => (
-        <div key={group.label} className="wikihub-impact-group">
-          <h3>{group.label}</h3>
-          <ul>
-            {group.items.map((item) => (
-              <ImpactRow key={item.page} item={item} onRate={onRate} />
-            ))}
-          </ul>
+        <div key={group.label}>
+          <h3 className="impact__group">{group.label}</h3>
+          {group.items.map((item) => (
+            <ImpactRow key={item.page} item={item} onRate={onRate} />
+          ))}
         </div>
       ))}
       {errors.length > 0 && (
-        <p className="wikihub-error">
+        <p className="field__error">
           {errors.length} candidate{errors.length === 1 ? "" : "s"} could not be judged
         </p>
       )}
-    </section>
+    </aside>
   );
 }

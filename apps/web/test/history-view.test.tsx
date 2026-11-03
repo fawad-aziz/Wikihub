@@ -36,11 +36,12 @@ describe("HistoryView", () => {
       { type: "add" as const, text: "changed" },
     ];
     render(<HistoryView title="Home" entries={entries} diff={diff} />);
-    const removed = screen.getByText("- two");
-    expect(removed.className).toContain("wikihub-diff-remove");
-    const added = screen.getByText("+ changed");
-    expect(added.className).toContain("wikihub-diff-add");
-    expect(screen.getByText("one").className).toContain("wikihub-diff-same");
+    const removed = screen.getByText("- two").closest(".diff__line");
+    expect(removed?.className).toContain("diff__line--del");
+    const added = screen.getByText("+ changed").closest(".diff__line");
+    expect(added?.className).toContain("diff__line--add");
+    const same = screen.getByText("one").closest(".diff__line");
+    expect(same?.className).toContain("diff__line");
   });
 
   it("offers a compare form with one option per commit", () => {

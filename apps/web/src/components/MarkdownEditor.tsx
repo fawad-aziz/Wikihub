@@ -1,16 +1,19 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { renderMarkdown } from "@wikihub/markdown";
 import type { UploadOutcome } from "../lib/upload";
+import { Icon, type IconName } from "./Icon";
 import { PageRenderer } from "./PageRenderer";
 
 type ToolKind = "wrap" | "link" | "line" | "block";
 
 interface ToolbarTool {
-  /** Accessible name and tooltip. */
+  /** Accessible name of the toolbar button. */
   label: string;
   kind: ToolKind;
+  /** Toolbar glyph. */
+  icon: IconName;
   /** wrap: markers placed around the selection. */
   marker?: string;
   /** wrap: text inserted (and selected) when nothing is selected. */
@@ -19,6 +22,8 @@ interface ToolbarTool {
   prefix?: (index: number) => string;
   /** block: full template inserted at the caret. */
   template?: string;
+  /** Render a toolbar separator after this tool. */
+  sepAfter?: boolean;
 }
 
 const TABLE_TEMPLATE = "| Column A | Column B |\n| --- | --- |\n|  |  |\n";
@@ -26,17 +31,24 @@ const MERMAID_TEMPLATE = "```mermaid\ngraph TD\n  A --> B\n```\n";
 const MATH_TEMPLATE = "$$\nE = mc^2\n$$\n";
 
 const TOOLS: ToolbarTool[] = [
-  { label: "Bold", kind: "wrap", marker: "**", placeholder: "bold" },
-  { label: "Italic", kind: "wrap", marker: "*", placeholder: "italic" },
-  { label: "Inline code", kind: "wrap", marker: "`", placeholder: "code" },
-  { label: "Heading 2", kind: "line", prefix: () => "## " },
-  { label: "Bulleted list", kind: "line", prefix: () => "- " },
-  { label: "Numbered list", kind: "line", prefix: (index) => `${index + 1}. ` },
-  { label: "Quote", kind: "line", prefix: () => "> " },
-  { label: "Link", kind: "link" },
-  { label: "Table", kind: "block", template: TABLE_TEMPLATE },
-  { label: "Mermaid diagram", kind: "block", template: MERMAID_TEMPLATE },
-  { label: "Math", kind: "block", template: MATH_TEMPLATE },
+  { label: "Bold", kind: "wrap", icon: "bold", marker: "**", placeholder: "bold" },
+  { label: "Italic", kind: "wrap", icon: "italic", marker: "*", placeholder: "italic" },
+  {
+    label: "Inline code",
+    kind: "wrap",
+    icon: "code",
+    marker: "`",
+    placeholder: "code",
+    sepAfter: true,
+  },
+  { label: "Heading 2", kind: "line", icon: "heading", prefix: () => "## " },
+  { label: "Bulleted list", kind: "line", icon: "list", prefix: () => "- " },
+  { label: "Numbered list", kind: "line", icon: "ol", prefix: (index) => `${index + 1}. ` },
+  { label: "Quote", kind: "line", icon: "quote", prefix: () => "> ", sepAfter: true },
+  { label: "Link", kind: "link", icon: "link" },
+  { label: "Table", kind: "block", icon: "table", template: TABLE_TEMPLATE },
+  { label: "Mermaid diagram", kind: "block", icon: "spark", template: MERMAID_TEMPLATE },
+  { label: "Math", kind: "block", icon: "math", template: MATH_TEMPLATE },
 ];
 
 /** Computes the next value and selection range for a toolbar action. */
@@ -93,8 +105,10 @@ interface MarkdownEditorProps {
   onChange: (value: string) => void;
   /** Uploads a pasted or dropped file; its markdown is inserted at the caret. */
   onUploadFile?: (file: File) => Promise<UploadOutcome>;
-  /** Optional control rendered next to the field label (e.g. "Insert heading"). */
-  trailingLabel?: React.ReactNode;
+  /** Optional control rendered between the toolbar and the source field. */
+  topSlot?: React.ReactNode;
+  /** Render the live preview pane (default true). */
+  withPreview?: boolean;
 }
 
 /** Markdown source editor with a formatting toolbar, a live sanitised
@@ -103,7 +117,8 @@ export function MarkdownEditor({
   value,
   onChange,
   onUploadFile,
-  trailingLabel,
+  topSlot,
+  withPreview = true,
 }: MarkdownEditorProps) {
   const html = useMemo(() => renderMarkdown(value).html, [value]);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -184,39 +199,47 @@ export function MarkdownEditor({
   }
 
   return (
-    <div className="wikihub-editor-grid" onDrop={onDrop} onDragOver={onDragOver}>
-      <div className="wikihub-field wikihub-field-md">
-        <div className="wikihub-field-head">
-          <span>Markdown</span>
-          {trailingLabel}
-        </div>
-        <div className="wikihub-toolbar">
+    <div
+      className={"editor__split" + (withPreview ? "" : " editor__split--solo")}
+      onDrop={onDrop}
+      onDragOver={onDragOver}
+    >
+      <section className="editor__pane" aria-label="Markdown">
+        <div className="toolbar" role="toolbar" aria-label="Formatting">
           {TOOLS.map((tool) => (
-            <button
-              key={tool.label}
-              type="button"
-              data-tool={tool.label}
-              onClick={() => applyToolbarTool(tool)}
-            >
-              {tool.label}
-            </button>
+            <Fragment key={tool.label}>
+              <button
+                type="button"
+                data-tool={tool.label}
+                className="btn btn--quiet btn--icon"
+                aria-label={tool.label}
+                onClick={() => applyToolbarTool(tool)}
+              >
+                <Icon name={tool.icon} />
+              </button>
+              {tool.sepAfter && <span className="toolbar__sep" />}
+            </Fragment>
           ))}
         </div>
+        {topSlot !== undefined && <div className="md-slot">{topSlot}</div>}
         <textarea
           ref={textareaRef}
           aria-label="Markdown source"
-          className="wikihub-editor-source"
+          className="editor__text"
+          spellCheck={false}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onPaste={onPaste}
         />
-      </div>
-      <div className="wikihub-editor-preview">
-        <PageRenderer key={value} html={html} />
-      </div>
-      {uploading && <p className="wikihub-upload-status">Uploading attachment…</p>}
+      </section>
+      {withPreview && (
+        <section className="editor__pane editor__pane--preview" aria-label="Preview">
+          <PageRenderer key={value} html={html} />
+        </section>
+      )}
+      {uploading && <p className="editor__status">Uploading attachment…</p>}
       {uploadError !== null && (
-        <p role="alert" className="wikihub-error">
+        <p role="alert" className="field__error">
           {uploadError}
         </p>
       )}

@@ -10,6 +10,19 @@ const mermaidModule = import("mermaid");
 const katexModule = import("katex");
 
 /**
+ * Kit-only HTML adjustments applied to the server-produced page markup:
+ * wide tables get a scroll wrapper, and the inline TOC blocks and mermaid
+ * diagrams pick up their display classes (design/wikihub.css).
+ */
+function wrapForProse(html: string): string {
+  return html
+    .replace(/<table[\s\S]*?<\/table>/g, '<div class="table-wrap">$&</div>')
+    .replace(/class="mermaid"/g, 'class="mermaid mermaid-block"')
+    .replace(/class="wikihub-toc"/g, 'class="wikihub-toc toc-inline"')
+    .replace(/class="wikihub-tosp"/g, 'class="wikihub-tosp toc-inline"');
+}
+
+/**
  * Renders server-produced page HTML and hydrates the two client-only
  * extensions: mermaid diagrams and KaTeX math (PRD M9). All other content is
  * static, sanitized HTML.
@@ -50,5 +63,7 @@ export function PageRenderer({ html }: { html: string }) {
     }
   }, [html]);
 
-  return <div className="wikihub-article" ref={ref} dangerouslySetInnerHTML={{ __html: html }} />;
+  return (
+    <div className="prose" ref={ref} dangerouslySetInnerHTML={{ __html: wrapForProse(html) }} />
+  );
 }

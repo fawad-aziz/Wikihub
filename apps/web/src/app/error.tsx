@@ -1,19 +1,24 @@
 "use client";
 
-interface ErrorPageProps {
-  error: Error & { digest?: string };
-  reset: () => void;
-}
+import { useEffect } from "react";
 
-export default function ErrorPage({ error, reset }: ErrorPageProps) {
+/** App-level error boundary rendered in the kit's empty-state layout. */
+export default function GlobalError({ error, reset }: { error: Error; reset: () => void }) {
+  useEffect(() => {
+    // Surface unexpected client errors for self-hosted operators.
+    console.error(error);
+  }, [error]);
   return (
-    <main id="main-content" className="wikihub-main">
-      <h1>Something went wrong</h1>
-      <pre className="wikihub-error-detail">{error.message}</pre>
-      {error.digest !== undefined && <p>Digest: {error.digest}</p>}
-      <button type="button" onClick={reset}>
-        Try again
-      </button>
+    <main className="main">
+      <div className="page page--single">
+        <div className="empty">
+          <h1>Something went wrong</h1>
+          <p>{error.message}</p>
+          <button type="button" className="btn btn--primary" onClick={reset}>
+            Try again
+          </button>
+        </div>
+      </div>
     </main>
   );
 }

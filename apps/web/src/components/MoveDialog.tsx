@@ -48,11 +48,22 @@ export function MoveDialog({
   const [preview, setPreview] = useState<MovePreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const options = flatten(tree, 1);
-  const sectionRef = useRef<HTMLElement>(null);
+
+  // Open as a native modal; fall back to the open attribute where showModal
+  // is unavailable (older jsdom).
   useEffect(() => {
-    sectionRef.current?.focus();
+    const el = dialogRef.current;
+    if (el === null || el.open) return;
+    try {
+      el.showModal();
+    } catch {
+      el.setAttribute("open", "open");
+    }
+    el.focus();
   }, []);
+
   useEffect(() => {
     if (onClose === undefined) return;
     const onKey = (event: KeyboardEvent): void => {
@@ -87,63 +98,77 @@ export function MoveDialog({
   }
 
   return (
-    <section
-      ref={sectionRef}
-      role="dialog"
-      aria-modal="true"
-      tabIndex={-1}
-      className="wikihub-dialog"
+    <dialog
+      ref={dialogRef}
+      className="dialog"
       aria-label="Move page"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (onClose !== undefined) onClose();
+      }}
     >
-      <h2>Move {pageTitle}</h2>
-      <label className="wikihub-field">
-        <span>New title</span>
-        <input value={title} onChange={(event) => setTitle(event.target.value)} />
-      </label>
-      <label className="wikihub-field">
-        <span>Destination</span>
-        <select aria-label="Destination" value={to} onChange={(event) => setTo(event.target.value)}>
-          <option value="">Wiki root</option>
-          {options.map(({ node, depth }) => (
-            <option key={node.path} value={node.path} disabled={node.path === path}>
-              {"\u00A0\u00A0".repeat(depth - 1)}
-              {node.title}
-            </option>
-          ))}
-        </select>
-      </label>
-      {preview !== null && preview.ok && (
-        <p role="status" className="wikihub-move-preview">
-          {preview.rewritten === 1
-            ? "1 page with inbound links will be updated."
-            : `${preview.rewritten} pages with inbound links will be updated.`}
-        </p>
-      )}
-      {preview !== null && !preview.ok && (
-        <p role="alert" className="wikihub-error">
-          {preview.reason}
-        </p>
-      )}
-      {error !== null && (
-        <p role="alert" className="wikihub-error">
-          {error}
-        </p>
-      )}
-      <div className="wikihub-actions">
-        <button
-          type="button"
-          className="wikihub-button wikihub-button-primary"
-          onClick={handleMove}
-          disabled={busy}
-        >
+      <div className="dialog__head">
+        <h2>Move {pageTitle}</h2>
+      </div>
+      <div className="dialog__body">
+        <div className="field">
+          <label className="field__label" htmlFor="move-title">
+            New title
+          </label>
+          <input
+            id="move-title"
+            className="input"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label className="field__label" htmlFor="move-dest">
+            Destination
+          </label>
+          <select
+            id="move-dest"
+            className="select"
+            value={to}
+            onChange={(event) => setTo(event.target.value)}
+          >
+            <option value="">Wiki root</option>
+            {options.map(({ node, depth }) => (
+              <option key={node.path} value={node.path} disabled={node.path === path}>
+                {"\u00A0\u00A0".repeat(depth - 1)}
+                {node.title}
+              </option>
+            ))}
+          </select>
+        </div>
+        {preview !== null && preview.ok && (
+          <p role="status" className="field__hint">
+            {preview.rewritten === 1
+              ? "1 page with inbound links will be updated."
+              : `${preview.rewritten} pages with inbound links will be updated.`}
+          </p>
+        )}
+        {preview !== null && !preview.ok && (
+          <p role="alert" className="field__error">
+            {preview.reason}
+          </p>
+        )}
+        {error !== null && (
+          <p role="alert" className="field__error">
+            {error}
+          </p>
+        )}
+      </div>
+      <div className="dialog__foot">
+        <button type="button" className="btn btn--primary" onClick={handleMove} disabled={busy}>
           Move page
         </button>
         {onClose !== undefined && (
-          <button type="button" className="wikihub-button" onClick={onClose}>
+          <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
         )}
       </div>
-    </section>
+    </dialog>
   );
 }

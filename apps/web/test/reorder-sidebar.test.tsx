@@ -44,11 +44,11 @@ describe("Sidebar reorder", () => {
 
   it("marks rows draggable only when onReorder is provided", () => {
     const withReorder = render(<Sidebar tree={tree} currentPath={null} onReorder={vi.fn()} />);
-    const rowA = withReorder.container.querySelector(".wikihub-tree-row");
+    const rowA = withReorder.container.querySelector(".tree__row");
     expect(rowA).toHaveAttribute("draggable", "true");
     withReorder.unmount();
     const plain = render(<Sidebar tree={tree} currentPath={null} />);
-    const rowB = plain.container.querySelector(".wikihub-tree-row");
+    const rowB = plain.container.querySelector(".tree__row");
     expect(rowB).toHaveAttribute("draggable", "false");
   });
 });

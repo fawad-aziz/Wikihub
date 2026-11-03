@@ -40,11 +40,22 @@ export function DeleteDialog({
 }: DeleteDialogProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const parent = parentOf(path);
-  const sectionRef = useRef<HTMLElement>(null);
+
+  // Open as a native modal; fall back to the open attribute where showModal
+  // is unavailable (older jsdom).
   useEffect(() => {
-    sectionRef.current?.focus();
+    const el = dialogRef.current;
+    if (el === null || el.open) return;
+    try {
+      el.showModal();
+    } catch {
+      el.setAttribute("open", "open");
+    }
+    el.focus();
   }, []);
+
   useEffect(() => {
     if (onClose === undefined) return;
     const onKey = (event: KeyboardEvent): void => {
@@ -68,50 +79,55 @@ export function DeleteDialog({
   }
 
   return (
-    <section
-      ref={sectionRef}
-      role="dialog"
-      aria-modal="true"
-      tabIndex={-1}
-      className="wikihub-dialog"
+    <dialog
+      ref={dialogRef}
+      className="dialog"
       aria-label="Delete page"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (onClose !== undefined) onClose();
+      }}
     >
-      <h2>Delete {title}?</h2>
-      {children.length > 0 ? (
-        <>
-          <p>
-            It has {children.length} sub-page{children.length === 1 ? "" : "s"}, which will be
-            deleted too:
+      <div className="dialog__head">
+        <h2>Delete {title}?</h2>
+      </div>
+      <div className="dialog__body">
+        {children.length > 0 ? (
+          <>
+            <p>
+              It has {children.length} sub-page{children.length === 1 ? "" : "s"}, which will be
+              deleted too:
+            </p>
+            <ul className="link-list">
+              {children.map((child) => (
+                <li key={child.path}>{child.title}</li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p>This page has no sub-pages.</p>
+        )}
+        {error !== null && (
+          <p role="alert" className="field__error">
+            {error}
           </p>
-          <ul className="wikihub-delete-children">
-            {children.map((child) => (
-              <li key={child.path}>{child.title}</li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        <p>This page has no sub-pages.</p>
-      )}
-      {error !== null && (
-        <p role="alert" className="wikihub-error">
-          {error}
-        </p>
-      )}
-      <div className="wikihub-actions">
+        )}
+      </div>
+      <div className="dialog__foot">
         <button
           type="button"
-          className="wikihub-button wikihub-button-danger"
+          className="btn btn--danger-solid"
           onClick={handleDelete}
           disabled={busy}
         >
           Delete page
         </button>
         {onClose !== undefined && (
-          <button type="button" className="wikihub-button" onClick={onClose}>
+          <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
         )}
       </div>
-    </section>
+    </dialog>
   );
 }

@@ -137,100 +137,116 @@ export function NewPage({ tree, parentPath, parentTitle, onCreate, onCreated }: 
   }
 
   return (
-    <form className="wikihub-newpage" onSubmit={handleSubmit}>
-      <h1>{parentTitle === "" ? "New page" : `New page under ${parentTitle}`}</h1>
+    <form className="page page--single" onSubmit={handleSubmit}>
+      <article>
+        <h1 className="page-title">
+          {parentTitle === "" ? "New page" : `New page under ${parentTitle}`}
+        </h1>
 
-      <div className="wikihub-newpage-row">
-        <label className="wikihub-field">
-          <span>Title</span>
-          <input
-            autoFocus
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder={parentTitle === "" ? "Page title" : `Page title under ${parentTitle}`}
-            aria-invalid={trimmed !== "" && !check.ok ? true : undefined}
-          />
-        </label>
-        {title !== "" && (
-          <span className={check.ok ? "wikihub-counter" : "wikihub-counter wikihub-counter-warn"}>
-            {title.length} / {MAX_TITLE_LENGTH}
-          </span>
+        <div className="newpage-row">
+          <div className="field">
+            <label className="field__label" htmlFor="np-title">
+              Title
+            </label>
+            <input
+              id="np-title"
+              className="input"
+              autoFocus
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder={parentTitle === "" ? "Page title" : `Page title under ${parentTitle}`}
+              aria-invalid={trimmed !== "" && !check.ok ? true : undefined}
+            />
+          </div>
+          {title !== "" && (
+            <span className={check.ok ? "stamp" : "stamp stamp--warn"}>
+              {title.length} / {MAX_TITLE_LENGTH}
+            </span>
+          )}
+        </div>
+
+        {hint !== null && (
+          <p className="field__hint" role="status">
+            {hint}
+          </p>
         )}
-      </div>
 
-      {hint !== null && (
-        <p className="wikihub-hint" role="status">
-          {hint}
-        </p>
-      )}
-
-      <label className="wikihub-field">
-        <span>Parent page</span>
-        <select
-          aria-label="Parent page"
-          value={parent}
-          onChange={(event) => setParent(event.target.value)}
-        >
-          <option value="">Wiki root</option>
-          {entries.map(({ node, depth }) => (
-            <option key={node.path} value={node.path}>
-              {"\u00A0\u00A0".repeat(depth - 1)}
-              {node.title}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label className="wikihub-field">
-        <span>Template</span>
-        <select
-          aria-label="Template"
-          value={template}
-          onChange={(event) => selectTemplate(event.target.value)}
-        >
-          <option value="">Blank</option>
-          {TEMPLATES.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.label}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      {preview !== null && (
-        <p className="wikihub-dest">
-          Will be created as <code>{preview}</code>
-          {parent === "" ? " at the wiki root." : ` under ${parentTitleOf(entries, parent)}.`}
-        </p>
-      )}
-
-      <MarkdownEditor
-        value={content}
-        onChange={setContent}
-        onUploadFile={uploadFileAsMarkdown}
-        trailingLabel={
-          <button
-            type="button"
-            className="wikihub-button wikihub-button-small"
-            onClick={() => setContent(withHeading(content, trimmed))}
-            disabled={!check.ok}
+        <div className="field">
+          <label className="field__label" htmlFor="np-parent">
+            Parent page
+          </label>
+          <select
+            id="np-parent"
+            className="select"
+            value={parent}
+            onChange={(event) => setParent(event.target.value)}
           >
-            Insert heading
-          </button>
-        }
-      />
+            <option value="">Wiki root</option>
+            {entries.map(({ node, depth }) => (
+              <option key={node.path} value={node.path}>
+                {"\u00A0\u00A0".repeat(depth - 1)}
+                {node.title}
+              </option>
+            ))}
+          </select>
+        </div>
 
-      {error !== null && (
-        <p role="alert" className="wikihub-error">
-          {error}
-        </p>
-      )}
-      <div className="wikihub-actions wikihub-actions-split">
-        <a href={parent === "" ? "/" : pageHref(parent)}>Cancel</a>
-        <button type="submit" className="wikihub-button wikihub-button-primary" disabled={creating}>
-          {creating ? "Creating…" : "Create page"}
-        </button>
-      </div>
+        <div className="field">
+          <label className="field__label" htmlFor="np-template">
+            Template
+          </label>
+          <select
+            id="np-template"
+            className="select"
+            value={template}
+            onChange={(event) => selectTemplate(event.target.value)}
+          >
+            <option value="">Blank</option>
+            {TEMPLATES.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {preview !== null && (
+          <p className="stamp">
+            Will be created as <code>{preview}</code>
+            {parent === "" ? " at the wiki root." : ` under ${parentTitleOf(entries, parent)}.`}
+          </p>
+        )}
+
+        <MarkdownEditor
+          value={content}
+          onChange={setContent}
+          onUploadFile={uploadFileAsMarkdown}
+          topSlot={
+            <button
+              type="button"
+              className="btn btn--quiet"
+              onClick={() => setContent(withHeading(content, trimmed))}
+              disabled={!check.ok}
+            >
+              Insert heading
+            </button>
+          }
+        />
+
+        {error !== null && (
+          <p role="alert" className="field__error">
+            {error}
+          </p>
+        )}
+        <div className="page-actions">
+          <a className="btn" href={parent === "" ? "/" : pageHref(parent)}>
+            Cancel
+          </a>
+          <button type="submit" className="btn btn--primary" disabled={creating}>
+            {creating ? "Creating…" : "Create page"}
+          </button>
+        </div>
+      </article>
     </form>
   );
 }

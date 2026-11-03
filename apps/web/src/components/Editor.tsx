@@ -7,6 +7,7 @@ import type { ActionResult, SaveArgs } from "../lib/actions";
 import type { ImpactCheckResult, ImpactItemView } from "../lib/impact";
 import { pageHref } from "../lib/page";
 import { uploadFileAsMarkdown } from "../lib/upload";
+import { Icon } from "./Icon";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { PageRenderer } from "./PageRenderer";
 import { ImpactPanel } from "./ImpactPanel";
@@ -45,11 +46,7 @@ interface ConflictState {
 /** Renders the newer page body so its paragraphs are inspectable. */
 function NewerVersion({ source }: { source: string }) {
   const html = useMemo(() => renderMarkdown(source).html, [source]);
-  return (
-    <div className="wikihub-conflict-newer">
-      <PageRenderer key={source} html={html} />
-    </div>
-  );
+  return <PageRenderer key={source} html={html} />;
 }
 
 /**
@@ -132,81 +129,93 @@ export function Editor({
   }
 
   return (
-    <div className="wikihub-editor">
-      <h1>Edit {title}</h1>
-      <details className="wikihub-metadata" open>
+    <div className="editor">
+      <div className="editor__bar">
+        <span className="editor__status">Editing {title}</span>
+        <span className="grow" />
+        {onCheckImpact !== undefined && (
+          <button
+            type="button"
+            className="btn"
+            onClick={handleCheckImpact}
+            disabled={checking || saving}
+          >
+            <Icon name="spark" />
+            {checking ? "Checking impact" : "Check impact"}
+          </button>
+        )}
+      </div>
+      <details className="front-matter" open>
         <summary>Page metadata</summary>
-        <div className="wikihub-metadata-grid">
+        <div className="front-matter__grid">
           {META_FIELDS.map(({ key, label }) => (
-            <label className="wikihub-field" key={key}>
-              <span>{label}</span>
+            <div className="field" key={key}>
+              <label className="field__label" htmlFor={`meta-${key}`}>
+                {label}
+              </label>
               <input
+                id={`meta-${key}`}
+                className="input"
                 value={metaValues[key] ?? ""}
                 onChange={(event) => setMetaField(key, event.target.value)}
               />
-            </label>
+            </div>
           ))}
         </div>
       </details>
       <MarkdownEditor value={content} onChange={setContent} onUploadFile={uploadFileAsMarkdown} />
       {conflict !== null && (
-        <section className="wikihub-conflict" aria-label="Save conflict">
-          <h2>The page changed while you were editing</h2>
-          <p>Your draft is preserved in the editor; the current page content is shown here.</p>
-          <NewerVersion source={conflict.currentContent} />
-          <div className="wikihub-actions">
-            <button
-              type="button"
-              className="wikihub-button"
-              onClick={() => handleSave(conflict.currentSha)}
-              disabled={saving}
-            >
-              Overwrite with my version
-            </button>
-            <button
-              type="button"
-              className="wikihub-button"
-              onClick={useIncomingVersion}
-              disabled={saving}
-            >
-              Use newer version
-            </button>
+        <section className="banner banner--warning" aria-label="Save conflict">
+          <Icon name="warn" />
+          <div>
+            <p>
+              The page changed while you were editing. Your draft is preserved in the editor; the
+              current page content is shown here.
+            </p>
+            <NewerVersion source={conflict.currentContent} />
+            <div className="conflict-actions">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => handleSave(conflict.currentSha)}
+                disabled={saving}
+              >
+                Overwrite with my version
+              </button>
+              <button type="button" className="btn" onClick={useIncomingVersion} disabled={saving}>
+                Use newer version
+              </button>
+            </div>
           </div>
         </section>
       )}
       {error !== null && (
-        <p role="alert" className="wikihub-error">
+        <p role="alert" className="field__error">
           {error}
         </p>
       )}
       {impactError !== null && (
-        <p role="alert" className="wikihub-error">
+        <p role="alert" className="field__error">
           {impactError}
         </p>
       )}
       {impact !== null && (
         <ImpactPanel result={impact} onRate={onRate ?? (async () => undefined)} />
       )}
-      <div className="wikihub-actions">
-        {onCheckImpact !== undefined && (
-          <button
-            type="button"
-            className="wikihub-button"
-            onClick={handleCheckImpact}
-            disabled={checking || saving}
-          >
-            {checking ? "Checking impact" : "Check impact"}
-          </button>
-        )}
+      <div className="editor__foot">
+        <span className="editor__status">{saving ? "Saving…" : "Unsaved changes"}</span>
+        <span className="grow" />
         <button
           type="button"
-          className="wikihub-button wikihub-button-primary"
+          className="btn btn--primary"
           onClick={() => handleSave()}
           disabled={saving}
         >
           Save
         </button>
-        <a href={pageHref(path)}>Cancel</a>
+        <a className="btn" href={pageHref(path)}>
+          Cancel
+        </a>
       </div>
     </div>
   );

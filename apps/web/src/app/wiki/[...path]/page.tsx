@@ -95,13 +95,23 @@ async function renderHistory(
   }
   return (
     <WikiShell tree={tree} currentPath={node.path}>
-      <div className="wikihub-tabs">
-        <a className="wikihub-tab" href={pageHref(node.path)}>
-          Page
-        </a>
-        <span className="wikihub-tab wikihub-tab-active">History</span>
+      <div className="page page--single">
+        <article>
+          <Breadcrumbs items={breadcrumbs(tree, node.path)} />
+          <div className="page-head">
+            <h1 className="page-title">{node.title}</h1>
+          </div>
+          <nav className="tabs" aria-label="Page views">
+            <a className="tabs__tab" href={pageHref(node.path)}>
+              Page
+            </a>
+            <span className="tabs__tab" aria-current="page">
+              History
+            </span>
+          </nav>
+          <HistoryView entries={entries} diff={diff} />
+        </article>
       </div>
-      <HistoryView title={node.title} entries={entries} diff={diff} />
     </WikiShell>
   );
 }
@@ -158,29 +168,37 @@ export default async function WikiPage({ params, searchParams }: WikiRouteProps)
     .map((n) => ({ title: n.title, path: n.path }));
   return (
     <WikiShell tree={tree} currentPath={node.path} onReorder={reorderAction}>
-      <Breadcrumbs items={breadcrumbs(tree, node.path)} />
-      <div className="wikihub-tabs">
-        <span className="wikihub-tab wikihub-tab-active">Page</span>
-        <a className="wikihub-tab" href={`${pageHref(node.path)}/history`}>
-          History
-        </a>
+      <div className="page">
+        <article>
+          <Breadcrumbs items={breadcrumbs(tree, node.path)} />
+          {readOnly ? (
+            <ReadOnlyBanner />
+          ) : (
+            <div className="page-head">
+              <PageToolbar
+                title={node.title}
+                path={node.path}
+                tree={tree}
+                children={node.children.map((child) => ({ title: child.title, path: child.path }))}
+                onPreviewMove={previewMoveAction}
+                onMove={movePageAction}
+                onDelete={deletePageAction}
+              />
+            </div>
+          )}
+          <nav className="tabs" aria-label="Page views">
+            <span className="tabs__tab" aria-current="page">
+              Page
+            </span>
+            <a className="tabs__tab" href={`${pageHref(node.path)}/history`}>
+              History
+            </a>
+          </nav>
+          <PageRenderer key={node.path} html={page.html} />
+          <BacklinksView links={backlinkLinks} />
+        </article>
+        <TocPane headings={page.headings} />
       </div>
-      {readOnly ? (
-        <ReadOnlyBanner />
-      ) : (
-        <PageToolbar
-          title={node.title}
-          path={node.path}
-          tree={tree}
-          children={node.children.map((child) => ({ title: child.title, path: child.path }))}
-          onPreviewMove={previewMoveAction}
-          onMove={movePageAction}
-          onDelete={deletePageAction}
-        />
-      )}
-      <TocPane headings={page.headings} />
-      <PageRenderer key={node.path} html={page.html} />
-      <BacklinksView links={backlinkLinks} />
     </WikiShell>
   );
 }

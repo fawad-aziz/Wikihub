@@ -1,0 +1,137 @@
+/* Wikihub design tokens.
+   Single source of truth for colour, type, spacing, radius, shadow, motion.
+   Components in wikihub.css only use these variables, never raw values.
+   Theme: <html data-theme="light|dark">. If the attribute is absent the OS setting wins. */
+
+:root {
+  /* Type */
+  --font-ui:
+    "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial,
+    sans-serif;
+  --font-mono: "Cascadia Code", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --text-xs: 0.75rem; /* 12 */
+  --text-sm: 0.8125rem; /* 13 */
+  --text-base: 0.9375rem; /* 15 */
+  --text-md: 1rem; /* 16: page body */
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --lh-tight: 1.25;
+  --lh-ui: 1.45;
+  --lh-prose: 1.7;
+
+  /* Spacing (4px grid) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+
+  /* Shape */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  /* Layout */
+  --header-h: 52px;
+  --sidebar-w: 288px;
+  --rail-w: 232px;
+  --content-w: 46rem; /* ~740px, keeps lines under 80 characters */
+  --focus-ring: 0 0 0 2px var(--c-bg), 0 0 0 4px var(--c-accent);
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+
+  color-scheme: light dark;
+}
+
+/* Light */
+:root,
+:root[data-theme="light"] {
+  --c-bg: #ffffff;
+  --c-bg-sunken: #f5f6f8; /* sidebar, code blocks, table headers */
+  --c-bg-raised: #ffffff; /* dialogs, menus */
+  --c-bg-hover: #eceef2;
+  --c-border: #e1e4ea;
+  --c-border-strong: #c7ccd6;
+  --c-text: #17202e;
+  --c-text-muted: #566175;
+  --c-text-faint: #7b8598;
+  --c-accent: #0b6a8e; /* petrol blue: links, selection, primary action */
+  --c-accent-hover: #09556f;
+  --c-accent-subtle: #e4f1f6;
+  --c-on-accent: #ffffff;
+  --c-success: #1a7f4b;
+  --c-success-bg: #e6f4ec;
+  --c-warning: #8a5a00;
+  --c-warning-bg: #fdf3dc;
+  --c-danger: #b42318;
+  --c-danger-bg: #fdecea;
+  --c-add-bg: #e3f5e9;
+  --c-del-bg: #fde8e6;
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.06);
+  --shadow-md: 0 8px 28px rgb(16 24 40 / 0.16), 0 2px 6px rgb(16 24 40 / 0.08);
+  --c-scrim: rgb(16 24 40 / 0.45);
+}
+
+/* Dark */
+:root[data-theme="dark"] {
+  --c-bg: #11161f;
+  --c-bg-sunken: #161c27;
+  --c-bg-raised: #1b2230;
+  --c-bg-hover: #232b3b;
+  --c-border: #29323f;
+  --c-border-strong: #3a4556;
+  --c-text: #e6eaf1;
+  --c-text-muted: #a2adbf;
+  --c-text-faint: #7f8a9d;
+  --c-accent: #5cc0e4;
+  --c-accent-hover: #86d2ee;
+  --c-accent-subtle: #17323d;
+  --c-on-accent: #07202b;
+  --c-success: #5ccd8f;
+  --c-success-bg: #153324;
+  --c-warning: #f0bf5c;
+  --c-warning-bg: #3a2d10;
+  --c-danger: #ff8a7d;
+  --c-danger-bg: #43201c;
+  --c-add-bg: #153324;
+  --c-del-bg: #43201c;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 8px 28px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.4);
+  --c-scrim: rgb(0 0 0 / 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --c-bg: #11161f;
+    --c-bg-sunken: #161c27;
+    --c-bg-raised: #1b2230;
+    --c-bg-hover: #232b3b;
+    --c-border: #29323f;
+    --c-border-strong: #3a4556;
+    --c-text: #e6eaf1;
+    --c-text-muted: #a2adbf;
+    --c-text-faint: #7f8a9d;
+    --c-accent: #5cc0e4;
+    --c-accent-hover: #86d2ee;
+    --c-accent-subtle: #17323d;
+    --c-on-accent: #07202b;
+    --c-success: #5ccd8f;
+    --c-success-bg: #153324;
+    --c-warning: #f0bf5c;
+    --c-warning-bg: #3a2d10;
+    --c-danger: #ff8a7d;
+    --c-danger-bg: #43201c;
+    --c-add-bg: #153324;
+    --c-del-bg: #43201c;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 8px 28px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.4);
+    --c-scrim: rgb(0 0 0 / 0.6);
+  }
+}
